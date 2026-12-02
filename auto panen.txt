@@ -16,11 +16,14 @@
     - SELESAI SIMPAN: karakter mundur lewat jejak yang tadi dilalui, lalu MASUK KE TITIK
       RUTE TERDEKAT dulu, baru lanjut panen menyusuri jalur (tidak memotong lurus).
     - Awal Start / posisi di luar jalur: masuk titik rute terdekat dulu.
+    - NABRAK: lompat sekali, lalu mundur & geser ke samping (kanan/kiri bergantian,
+      makin jauh) untuk memutari halangan. Atur di "Geser saat nabrak (stud)".
     - Auto simpan: buka peti (tunggu 3 detik) lalu ulangi siklus 4 titik kalibrasi:
         titik 1 = tekan & tahan item, seret ke titik 2 (area peti, sisi kiri),
         tunggu sebentar sampai tombol konfirmasi muncul, klik titik 3 (Confirm),
         lalu klik titik 4 (tombol Sort) agar item berikutnya naik ke slot pertama.
     - Scan peti: nama default "trunk, chest" (otomatis kena "Mimic Chest").
+      Dikecualikan: "Trunk_Type", "Tree_Trunk_Type" + versi bernomor, mis. "Trunk_Type1" (atur di "Kecualikan nama", tab Peti).
     - Tombol "Pilih Rute" (tab Rute): window minimize, tampil tombol Titik Panen, Titik Jalan, dan Selesai.
     - Perlu KALIBRASI DRAG sekali (tab Peti)
 ]]
@@ -77,13 +80,15 @@ local config = {
     useWASD         = 1,
     retryPerPoint   = 3,       -- berapa kali coba ulang satu titik (mundur lalu maju lagi)
     lookahead       = 5,       -- titik bidik di depan pada garis rute (stud)
+    sidestep        = 4,       -- jarak geser ke samping saat menabrak halangan (stud)
     -- peti
     autoStore       = true,
     storeInterval   = 20,       -- simpan otomatis tiap berapa menit (0 = nonaktif)
     chestKeywords   = "trunk, chest",  -- pisah koma; "chest" ikut mencakup "Mimic Chest"
+    chestExclude    = "Trunk_Type, Tree_Trunk_Type", -- nama yang TIDAK dianggap peti (pisah koma)
     exactMatch      = 0,
     chestScanRadius = 50,
-    chestDist       = 2,       -- jarak berdiri dari peti saat membuka (stud, dari sisi peti)
+    chestDist       = 1,       -- jarak berdiri dari peti saat membuka (stud, dari sisi peti)
     usePathfind     = 1,       -- 1 = hitung rute dulu (Pathfinding) sebelum menuju peti
     stuckLimit      = 3,       -- detik tanpa gerak sebelum dianggap tersangkut (menuju peti)
     materialKeywords = "",
@@ -197,8 +202,8 @@ local EXP_H   = TITLE_H + STRIP_H + CONTENT_H
 local PAD     = 10
 local halfW   = (WIN_W - PAD * 3) / 2
 
-local ROUTE_CANVAS = 678
-local CHEST_CANVAS = 716
+local ROUTE_CANVAS = 706
+local CHEST_CANVAS = 744
 
 local gui = new("ScreenGui", {
     Name = "AutoPanenGUI",
@@ -447,6 +452,7 @@ addSetting(pageRoute, "Cara panen (1=F, 2=bulat)", "harvestMode", 562, "int", 50
 addSetting(pageRoute, "Tombol panen (mode 1)",         "harvestKey", 590, "text", 50, "F")
 addSetting(pageRoute, "Kata notifikasi panen",         "harvestNotif", 618, "text", 80, "harvested")
 addSetting(pageRoute, "Hitung angka xN (1=ya)",        "countAmount", 646, "int", 50)
+addSetting(pageRoute, "Geser saat nabrak (stud)",      "sidestep", 674, "num", 50)
 
 ------------------------------------------------------------------
 -- HALAMAN PETI
@@ -490,6 +496,7 @@ addSetting(pageChest, "Tunggu Confirm muncul (detik)", "confirmDelay", 600, "num
 addSetting(pageChest, "Jeda Confirm -> Sort (detik)", "sortDelay", 628, "num", 50)
 addSetting(pageChest, "Jeda setelah Sort (detik)",    "depositDelay", 656, "num", 50)
 addSetting(pageChest, "Simpan bergantian (1=ya)",     "rotateChest", 684, "int", 50)
+addSetting(pageChest, "Kecualikan nama (pisah koma)", "chestExclude", 712, "text", 110, "Trunk_Type, Tree_Trunk_Type")
 
 ------------------------------------------------------------------
 -- DRAG WINDOW
@@ -773,6 +780,28 @@ local function chestNameMatches(name, kws)
     return nameMatches(name, kws)
 end
 
+-- nama yang dikecualikan: sama persis ATAU diikuti nomor (tidak peka huruf besar/kecil)
+-- contoh "Trunk_Type" ikut mengecualikan "Trunk_Type1", "Trunk_Type 2", "Trunk_Type_03", "Trunk_Type-4"
+-- tapi TIDAK membuang peti lain yang namanya cuma mengandung "trunk"
+local function escapePattern(s)
+    return (s:gsub("[%^%$%(%)%%%.%[%]%*%+%-%?]", "%%%0"))
+end
+
+local function isExcludedChest(inst, exKws)
+    if #exKws == 0 then return false end
+    local o = inst
+    while o and o ~= workspace do      -- objek itu sendiri ATAU salah satu induknya
+        local n = o.Name:lower()
+        for _, k in ipairs(exKws) do
+            if n == k or n:match("^" .. escapePattern(k) .. "[%s_%-]*%d+$") then
+                return true
+            end
+        end
+        o = o.Parent
+    end
+    return false
+end
+
 local function isInsideCharacter(inst)
     for _, pl in ipairs(Players:GetPlayers()) do
         local ch = pl.Character
@@ -902,9 +931,10 @@ local function scanChests()
 
     local kws = parseKeywords(config.chestKeywords)
     if #kws == 0 then setStatus("Isi nama peti dulu"); return 0, info end
+    local exKws = parseKeywords(config.chestExclude)
 
     for i = #chests, 1, -1 do
-        if not chestValid(chests[i]) then
+        if not chestValid(chests[i]) or isExcludedChest(chests[i].inst, exKws) then
             removeMarker(chests[i])
             table.remove(chests, i)
         end
@@ -916,7 +946,8 @@ local function scanChests()
     local all = {}
     for _, inst in ipairs(workspace:GetDescendants()) do
         if (inst:IsA("Model") or inst:IsA("BasePart"))
-            and chestNameMatches(inst.Name, kws) and not isInsideCharacter(inst) then
+            and chestNameMatches(inst.Name, kws) and not isExcludedChest(inst, exKws)
+            and not isInsideCharacter(inst) then
             table.insert(all, inst)
         end
     end
@@ -1518,14 +1549,19 @@ local function driveTo(target, myId, opts)
     local line       = opts.line
 
     local start = os.clock()
-    local lastPos, lastCheck = nil, os.clock()
+    local lastPos, lastDist, lastCheck = nil, nil, os.clock()
     local stuckFor, jumpRelease = 0, nil
+    local avoidAim, avoidUntil = nil, 0   -- titik sementara saat menghindar (geser ke samping)
+    local bypassUntil = 0                 -- sesudah geser: bidik lebih jauh ke depan supaya memutari halangan
+    local sideSign = 1                    -- arah geser bergantian: kanan, kiri, kanan (makin jauh)
+    local lastDir = nil
     local result = "timeout"
 
     while alive(myId) do
         local _, hum, root = getChar()
         if not root then result = "stopped" break end
         local pos = root.Position
+        local now = os.clock()
 
         -- catat jejak tiap ~4 stud (dipakai untuk kembali dari peti lewat jalan yang sama)
         if trailOn then
@@ -1539,7 +1575,7 @@ local function driveTo(target, myId, opts)
             result = "reached"
             break
         end
-        if os.clock() - start > timeout then
+        if now - start > timeout then
             result = "timeout"
             break
         end
@@ -1553,8 +1589,25 @@ local function driveTo(target, myId, opts)
             if len > 0.1 then
                 local dir = ab / len
                 local t = math.clamp(Vector3.new(pos.X - a.X, 0, pos.Z - a.Z):Dot(dir), 0, len)
-                local ahead = math.min(len, t + config.lookahead)
+                -- setelah geser samping, bidik lebih jauh agar jalannya serong melewati halangan,
+                -- bukan langsung ditarik balik ke garis (yang menabrak halangan yang sama)
+                local extra = (now < bypassUntil) and math.max(4, config.sidestep * 2) or 0
+                local ahead = math.min(len, t + config.lookahead + extra)
                 aim = Vector3.new(a.X + dir.X * ahead, b.Y, a.Z + dir.Z * ahead)
+            end
+        end
+
+        local fwd = Vector3.new(aim.X - pos.X, 0, aim.Z - pos.Z)
+        if fwd.Magnitude > 0.1 then lastDir = fwd.Unit end
+
+        -- sedang menghindar: arahkan ke titik samping dulu
+        if avoidAim then
+            if now < avoidUntil and flatDist(pos, avoidAim) > 1 then
+                aim = avoidAim
+            else
+                avoidAim = nil
+                bypassUntil = now + 1.5
+                lastPos, lastDist, lastCheck = pos, flatDist(pos, target), now -- mulai ukur ulang
             end
         end
 
@@ -1564,33 +1617,50 @@ local function driveTo(target, myId, opts)
             hum:MoveTo(aim)
         end
 
-        -- deteksi nyangkut tiap 1 detik
-        if os.clock() - lastCheck >= 1 then
-            if lastPos and (pos - lastPos).Magnitude < 0.6 then
+        -- deteksi nyangkut tiap 1 detik: dianggap nyangkut kalau TIDAK MAJU mendekati target
+        -- (bukan sekadar diam), dan tidak dihitung selama sedang menghindar
+        if not avoidAim and now - lastCheck >= 1 then
+            local dist = flatDist(pos, target)
+            local moved = lastPos and flatDist(pos, lastPos) or 99
+            local progress = lastDist and (lastDist - dist) or 99
+            if lastPos and (moved < 0.6 or progress < 0.5) then
                 stuckFor += 1
-                if config.useWASD == 1 then
-                    setKey(KC.Space, true)
-                    jumpRelease = os.clock() + 0.2
+                if stuckFor == 1 then
+                    -- percobaan 1: lompat SEKALI (mungkin cuma tersandung pinggiran/pagar rendah)
+                    if config.useWASD == 1 then
+                        setKey(KC.Space, true)
+                        jumpRelease = now + 0.2
+                    else
+                        hum.Jump = true
+                    end
                 else
-                    hum.Jump = true
+                    -- lompat tidak membantu: mundur sedikit lalu geser ke samping,
+                    -- bergantian kanan/kiri dan makin jauh tiap percobaan
+                    local d = lastDir or Vector3.new(0, 0, -1)
+                    local perp = Vector3.new(-d.Z, 0, d.X)
+                    local amp = math.max(1, config.sidestep) * (1 + math.floor((stuckFor - 2) / 2))
+                    avoidAim = pos - d * 1.5 + perp * sideSign * amp
+                    avoidUntil = now + 0.6 + amp * 0.08
+                    sideSign = -sideSign
+                    releaseMoveKeys()
                 end
             else
                 stuckFor = 0
             end
-            lastPos = pos
-            lastCheck = os.clock()
+            lastPos, lastDist, lastCheck = pos, dist, now
         end
-        if jumpRelease and os.clock() >= jumpRelease then
+        if jumpRelease and now >= jumpRelease then
             setKey(KC.Space, false)
             jumpRelease = nil
         end
-        if stuckLimit and stuckFor >= stuckLimit then
+        if stuckLimit and stuckFor >= stuckLimit and not avoidAim then
             result = "stuck"
             break
         end
         task.wait(0.05)
     end
 
+    if jumpRelease then setKey(KC.Space, false) end
     if not (opts.keepKeys and result == "reached") then releaseMoveKeys() end
     return result
 end
