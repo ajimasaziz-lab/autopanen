@@ -26,6 +26,8 @@
       Dikecualikan: "Trunk_Type", "Tree_Trunk_Type" + versi bernomor, mis. "Trunk_Type1" (atur di "Kecualikan nama", tab Peti).
     - Tombol "Pilih Rute" (tab Rute): window minimize, tampil tombol Titik Panen, Titik Jalan, dan Selesai.
     - Perlu KALIBRASI DRAG sekali (tab Peti)
+    - AUTO DROP (tab Rute, tombol "🗑 Drop: Start/Stop"): item 1..5 diseret ke titik drop,
+      lepas, 0.5 detik kemudian klik OK; setelah item 5 klik Sort, lalu ulang dari item 1.
 ]]
 
 local Players      = game:GetService("Players")
@@ -202,7 +204,7 @@ local EXP_H   = TITLE_H + STRIP_H + CONTENT_H
 local PAD     = 10
 local halfW   = (WIN_W - PAD * 3) / 2
 
-local ROUTE_CANVAS = 706
+local ROUTE_CANVAS = 742
 local CHEST_CANVAS = 744
 
 local gui = new("ScreenGui", {
@@ -453,6 +455,8 @@ addSetting(pageRoute, "Tombol panen (mode 1)",         "harvestKey", 590, "text"
 addSetting(pageRoute, "Kata notifikasi panen",         "harvestNotif", 618, "text", 80, "harvested")
 addSetting(pageRoute, "Hitung angka xN (1=ya)",        "countAmount", 646, "int", 50)
 addSetting(pageRoute, "Geser saat nabrak (stud)",      "sidestep", 674, "num", 50)
+local btnDrop = makeButton(pageRoute, "🗑 Drop: Start", COLORS.green,
+    UDim2.new(0, PAD, 0, 704), UDim2.new(1, -PAD - RPAD, 0, 30))
 
 ------------------------------------------------------------------
 -- HALAMAN PETI
@@ -2240,6 +2244,91 @@ task.spawn(function()
 end)
 
 ------------------------------------------------------------------
+-- AUTO DROP ITEM
+-- item 1..5 -> seret ke titik drop -> lepas -> 1 detik -> klik OK
+-- setelah item 5: klik Sort, lalu ulang dari item 1
+------------------------------------------------------------------
+local DROP_ITEMS = {
+    Vector2.new(429, 260),
+    Vector2.new(461, 266),
+    Vector2.new(501, 266),
+    Vector2.new(529, 264),
+    Vector2.new(559, 263),
+}
+local DROP_POINT   = Vector2.new(487, 182)
+local DROP_OK      = Vector2.new(477, 374)
+local DROP_SORT    = Vector2.new(545, 427)
+local DROP_OK_WAIT = 0.5   -- tunggu setelah lepas sebelum klik OK (detik)
+local DROP_GAP     = 0.4   -- jeda setelah klik OK / Sort (detik)
+
+local dropping = false
+local dropId = 0
+
+local function dropAlive(id) return dropping and dropId == id end
+
+local function dropWait(seconds, id)
+    local t = os.clock()
+    while dropAlive(id) and os.clock() - t < seconds do task.wait(0.05) end
+end
+
+local function updateDropButton()
+    btnDrop.Text = dropping and "⏹ Drop: Stop" or "🗑 Drop: Start"
+    btnDrop.BackgroundColor3 = dropping and COLORS.red or COLORS.green
+end
+
+local function stopDrop(msg)
+    if not dropping then return end
+    dropping = false
+    dropId += 1
+    updateDropButton()
+    setStatus(msg or "Drop dihentikan")
+end
+
+local function startDrop()
+    if dropping then return end
+    if running then setStatus("Stop panen dulu sebelum Drop"); return end
+    if calibStep > 0 then setStatus("Selesaikan kalibrasi dulu"); return end
+    if picking then endPickRoute() end
+    dropping = true
+    dropId += 1
+    local myId = dropId
+    updateDropButton()
+
+    task.spawn(function()
+        local round = 0
+        while dropAlive(myId) do
+            round += 1
+            for i, itemPos in ipairs(DROP_ITEMS) do
+                if not dropAlive(myId) then break end
+                setStatus(string.format("Drop putaran %d | item %d/%d diseret", round, i, #DROP_ITEMS))
+                -- panel script disembunyikan sesaat jika menutupi titik seret
+                local mainWas = main.Visible
+                local hide = insideMain(itemPos) or insideMain(DROP_POINT)
+                if hide then main.Visible = false end
+                dragMouse(itemPos, DROP_POINT)
+                if hide then main.Visible = mainWas end
+                if not dropAlive(myId) then break end
+
+                dropWait(DROP_OK_WAIT, myId)
+                if not dropAlive(myId) then break end
+                setStatus(string.format("Drop putaran %d | item %d klik OK", round, i))
+                clickGuarded(DROP_OK)
+                dropWait(DROP_GAP, myId)
+            end
+            if not dropAlive(myId) then break end
+            setStatus(string.format("Drop putaran %d | klik Sort", round))
+            clickGuarded(DROP_SORT)
+            dropWait(DROP_GAP + 0.3, myId)
+        end
+    end)
+end
+
+btnDrop.MouseButton1Click:Connect(function()
+    if dropping then stopDrop("Drop dihentikan") else startDrop() end
+end)
+updateDropButton()
+
+------------------------------------------------------------------
 -- START / STOP
 ------------------------------------------------------------------
 local function updateButtons()
@@ -2266,6 +2355,7 @@ end
 
 local function startRun()
     if running then return end
+    if dropping then setStatus("Stop Drop dulu sebelum Start panen"); return end
     if calibStep > 0 then setStatus("Selesaikan kalibrasi dulu"); return end
     if #points == 0 then setStatus("Tambahkan titik dulu!"); return end
     if picking then endPickRoute() end
@@ -2393,6 +2483,7 @@ btnStoreNow.MouseButton1Click:Connect(function()
     end)
 end)
 btnStop.MouseButton1Click:Connect(function()
+    if dropping then stopDrop("Drop dihentikan") end
     if running then stopRun("Dihentikan") end
 end)
 
@@ -2419,6 +2510,8 @@ btnMin.MouseButton1Click:Connect(function() setMinimized(not minimized) end)
 btnClose.MouseButton1Click:Connect(function()
     running = false
     runId += 1
+    dropping = false
+    dropId += 1
     calibStep = 0
     trailOn = false
     if notifAdded then notifAdded:Disconnect() end
