@@ -562,7 +562,7 @@ addSetting(pageChest, "Kecualikan nama (pisah koma)", "chestExclude", 712, "text
 ------------------------------------------------------------------
 do
     local dragging, dragStart, startPos
-    titleBar.InputBegan:Connect(function(input)
+    local function beginDrag(input)
         if input.UserInputType == Enum.UserInputType.MouseButton1
             or input.UserInputType == Enum.UserInputType.Touch then
             dragging = true
@@ -572,7 +572,30 @@ do
                 if input.UserInputState == Enum.UserInputState.End then dragging = false end
             end)
         end
-    end)
+    end
+    titleBar.InputBegan:Connect(beginDrag)
+
+    -- pegangan transparan di keempat pinggir menu (kiri, kanan, bawah, atas)
+    local GRIP = 7
+    local grips = {
+        { pos = UDim2.new(0, 0, 0, 0),         size = UDim2.new(0, GRIP, 1, 0) },  -- kiri
+        { pos = UDim2.new(1, -GRIP, 0, 0),     size = UDim2.new(0, GRIP, 1, 0) },  -- kanan
+        { pos = UDim2.new(0, 0, 1, -GRIP),     size = UDim2.new(1, 0, 0, GRIP) },  -- bawah
+        { pos = UDim2.new(0, 0, 0, 0),         size = UDim2.new(1, 0, 0, 4) },     -- atas
+    }
+    for i, g in ipairs(grips) do
+        local h = new("TextButton", {
+            Name = "EdgeGrip" .. i,
+            Text = "",
+            AutoButtonColor = false,
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            Position = g.pos,
+            Size = g.size,
+            ZIndex = 50,
+        }, main)
+        h.InputBegan:Connect(beginDrag)
+    end
     UIS.InputChanged:Connect(function(input)
         if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement
             or input.UserInputType == Enum.UserInputType.Touch) then
