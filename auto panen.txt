@@ -38,6 +38,7 @@ local VIM          = game:GetService("VirtualInputManager")
 local PathfindingService = game:GetService("PathfindingService")
 
 local player = Players.LocalPlayer
+local UI = {} -- wadah elemen GUI (supaya tidak melewati batas 200 variabel local Luau)
 
 ------------------------------------------------------------------
 -- HOOK OPSIONAL
@@ -243,18 +244,18 @@ local calibText = makeLabel(calibBanner, "", UDim2.new(0, 8, 0, 4), UDim2.new(1,
 calibText.TextWrapped = true
 calibText.TextYAlignment = Enum.TextYAlignment.Top
 calibText.ZIndex = 21
-local btnBannerCancel = makeButton(calibBanner, "✕ Batal", COLORS.red,
+UI.btnBannerCancel = makeButton(calibBanner, "✕ Batal", COLORS.red,
     UDim2.new(0, 8, 0, 38), UDim2.new(0.25, -8, 0, 20))
-local btnBannerRedo = makeButton(calibBanner, "↻ Seret lagi", COLORS.blue,
+UI.btnBannerRedo = makeButton(calibBanner, "↻ Seret lagi", COLORS.blue,
     UDim2.new(0.25, 4, 0, 38), UDim2.new(0.35, -6, 0, 20))
-local btnBannerSkip = makeButton(calibBanner, "⏭ Lewati Confirm", COLORS.orange,
+UI.btnBannerSkip = makeButton(calibBanner, "⏭ Lewati Confirm", COLORS.orange,
     UDim2.new(0.6, 2, 0, 38), UDim2.new(0.4, -10, 0, 20))
-for _, b in ipairs({ btnBannerCancel, btnBannerRedo, btnBannerSkip }) do
+for _, b in ipairs({ UI.btnBannerCancel, UI.btnBannerRedo, UI.btnBannerSkip }) do
     b.TextSize = 11
     b.ZIndex = 21
 end
-btnBannerSkip.Visible = false
-btnBannerRedo.Visible = false
+UI.btnBannerSkip.Visible = false
+UI.btnBannerRedo.Visible = false
 
 local function placeBanner()
     local p, s = main.AbsolutePosition, main.AbsoluteSize
@@ -276,22 +277,22 @@ local titleBar = new("Frame", {
 }, main)
 corner(titleBar, 12)
 
-local titleLabel = makeLabel(titleBar, "🌾 Panen",
+UI.titleLabel = makeLabel(titleBar, "🌾 Panen",
     UDim2.new(0, 8, 0, 0), UDim2.new(0, 60, 1, 0), Enum.TextXAlignment.Left, COLORS.text, 13)
-titleLabel.Font = Enum.Font.GothamBold
+UI.titleLabel.Font = Enum.Font.GothamBold
 
-local btnClose = makeButton(titleBar, "✕", COLORS.red,
+UI.btnClose = makeButton(titleBar, "✕", COLORS.red,
     UDim2.new(1, -6, 0.5, 0), UDim2.new(0, 22, 0, 22), Vector2.new(1, 0.5))
-local btnMin = makeButton(titleBar, "–", COLORS.grey,
+UI.btnMin = makeButton(titleBar, "–", COLORS.grey,
     UDim2.new(1, -32, 0.5, 0), UDim2.new(0, 22, 0, 22), Vector2.new(1, 0.5))
-local btnStop = makeButton(titleBar, "■ Stop", COLORS.red,
+UI.btnStop = makeButton(titleBar, "■ Stop", COLORS.red,
     UDim2.new(1, -58, 0.5, 0), UDim2.new(0, 48, 0, 22), Vector2.new(1, 0.5))
-local btnStart = makeButton(titleBar, "▶ Start", COLORS.green,
+UI.btnStart = makeButton(titleBar, "▶ Start", COLORS.green,
     UDim2.new(1, -110, 0.5, 0), UDim2.new(0, 48, 0, 22), Vector2.new(1, 0.5))
-btnStop.TextSize = 10
-btnStart.TextSize = 10
+UI.btnStop.TextSize = 10
+UI.btnStart.TextSize = 10
 
-local statsStrip = new("Frame", {
+UI.statsStrip = new("Frame", {
     Name = "StatsStrip",
     Position = UDim2.new(0, 0, 0, TITLE_H),
     Size = UDim2.new(1, 0, 0, STRIP_H),
@@ -299,7 +300,7 @@ local statsStrip = new("Frame", {
     BorderSizePixel = 0,
 }, main)
 
-local statsLabel = makeLabel(statsStrip, "🌱 Panen: 0  |  🔁 Loop: 0  |  ⏱ 00:00",
+local statsLabel = makeLabel(UI.statsStrip, "🌱 Panen: 0  |  🔁 Loop: 0  |  ⏱ 00:00",
     UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 1, 0), Enum.TextXAlignment.Center, Color3.fromRGB(150, 230, 170), 11)
 statsLabel.Font = Enum.Font.GothamBold
 
@@ -310,9 +311,9 @@ local content = new("Frame", {
     BackgroundTransparency = 1,
 }, main)
 
-local tabRoute = makeButton(content, "🗺 Rute", COLORS.blue,
+UI.tabRoute = makeButton(content, "🗺 Rute", COLORS.blue,
     UDim2.new(0, PAD, 0, 3), UDim2.new(0, halfW, 0, 22))
-local tabChest = makeButton(content, "📦 Peti", COLORS.grey,
+UI.tabChest = makeButton(content, "📦 Peti", COLORS.grey,
     UDim2.new(0, PAD * 2 + halfW, 0, 3), UDim2.new(0, halfW, 0, 22))
 
 local function makePage(canvasH, visible)
@@ -335,11 +336,11 @@ local pageChest = makePage(CHEST_CANVAS, false)
 local function showTab(name)
     pageRoute.Visible = (name == "route")
     pageChest.Visible = (name == "chest")
-    tabRoute.BackgroundColor3 = (name == "route") and COLORS.blue or COLORS.grey
-    tabChest.BackgroundColor3 = (name == "chest") and COLORS.blue or COLORS.grey
+    UI.tabRoute.BackgroundColor3 = (name == "route") and COLORS.blue or COLORS.grey
+    UI.tabChest.BackgroundColor3 = (name == "chest") and COLORS.blue or COLORS.grey
 end
-tabRoute.MouseButton1Click:Connect(function() showTab("route") end)
-tabChest.MouseButton1Click:Connect(function() showTab("chest") end)
+UI.tabRoute.MouseButton1Click:Connect(function() showTab("route") end)
+UI.tabChest.MouseButton1Click:Connect(function() showTab("chest") end)
 
 local footer = new("Frame", {
     Position = UDim2.new(0, 0, 0, TAB_H + VIEW_H),
@@ -347,9 +348,9 @@ local footer = new("Frame", {
     BackgroundTransparency = 1,
 }, content)
 
-local btnResetHarvest = makeButton(footer, "♻ Reset Panen", COLORS.orange,
+UI.btnResetHarvest = makeButton(footer, "♻ Reset Panen", COLORS.orange,
     UDim2.new(0, PAD, 0, 3), UDim2.new(0, halfW, 0, 24))
-local btnResetChest = makeButton(footer, "♻ Reset Peti", COLORS.orange,
+UI.btnResetChest = makeButton(footer, "♻ Reset Peti", COLORS.orange,
     UDim2.new(0, PAD * 2 + halfW, 0, 3), UDim2.new(0, halfW, 0, 24))
 
 local statusLabel = makeLabel(footer, "Status: Siap", UDim2.new(0, PAD, 0, 29),
@@ -415,22 +416,22 @@ local halfR = (WIN_W - PAD - RPAD - 6) / 2
 ------------------------------------------------------------------
 -- HALAMAN RUTE
 ------------------------------------------------------------------
-local btnAddE = makeButton(pageRoute, "📍 Titik Panen", COLORS.green,
+UI.btnAddE = makeButton(pageRoute, "📍 Titik Panen", COLORS.green,
     UDim2.new(0, PAD, 0, 8), UDim2.new(0, halfR, 0, 32))
-local btnAddWalk = makeButton(pageRoute, "🚶 Titik Jalan", COLORS.blue,
+UI.btnAddWalk = makeButton(pageRoute, "🚶 Titik Jalan", COLORS.blue,
     UDim2.new(0, PAD + halfR + 6, 0, 8), UDim2.new(0, halfR, 0, 32))
 
-local btnPickRoute = makeButton(pageRoute, "🧭 Pilih Rute", COLORS.orange,
+UI.btnPickRoute = makeButton(pageRoute, "🧭 Pilih Rute", COLORS.orange,
     UDim2.new(0, PAD, 0, 44), UDim2.new(1, -PAD - RPAD, 0, 28))
 
-local coordLabel = makeLabel(pageRoute, "Posisi: -", UDim2.new(0, PAD, 0, 78),
+UI.coordLabel = makeLabel(pageRoute, "Posisi: -", UDim2.new(0, PAD, 0, 78),
     UDim2.new(1, -PAD - RPAD, 0, 20), Enum.TextXAlignment.Left, COLORS.sub, 11)
 
 local listFrame = makeList(pageRoute, 102, 110)
 
-local btnUndo = makeButton(pageRoute, "↶ Hapus Terakhir", COLORS.orange,
+UI.btnUndo = makeButton(pageRoute, "↶ Hapus Terakhir", COLORS.orange,
     UDim2.new(0, PAD, 0, 218), UDim2.new(0, halfR, 0, 28))
-local btnClear = makeButton(pageRoute, "🗑 Hapus Semua", COLORS.grey,
+UI.btnClear = makeButton(pageRoute, "🗑 Hapus Semua", COLORS.grey,
     UDim2.new(0, PAD + halfR + 6, 0, 218), UDim2.new(0, halfR, 0, 28))
 
 addSetting(pageRoute, "Jumlah loop (0 = tanpa batas)", "maxLoops", 254, "int")
@@ -439,15 +440,15 @@ addSetting(pageRoute, "Delay setelah panen (detik)",   "eDelay", 310, "num")
 addSetting(pageRoute, "Radius titik (stud)",           "radius", 338, "num")
 addSetting(pageRoute, "Timeout per titik (detik)",     "stepTimeout", 366, "num")
 addSetting(pageRoute, "Jalan pakai WASD (1=ya)",       "useWASD", 394, "int", 50)
-local btnMarkerShow = makeButton(pageRoute, "👁 Tombol: Tampil", COLORS.green,
+UI.btnMarkerShow = makeButton(pageRoute, "👁 Tombol: Tampil", COLORS.green,
     UDim2.new(0, PAD, 0, 422), UDim2.new(0, halfR, 0, 28))
-local btnMarkerLock = makeButton(pageRoute, "🔓 Posisi: Terbuka", COLORS.blue,
+UI.btnMarkerLock = makeButton(pageRoute, "🔓 Posisi: Terbuka", COLORS.blue,
     UDim2.new(0, PAD + halfR + 6, 0, 422), UDim2.new(0, halfR, 0, 28))
-btnMarkerShow.TextSize = 11
-btnMarkerLock.TextSize = 11
-local markerLabel = makeLabel(pageRoute, "Seret tombol bulat ke tombol panen, lalu kunci", UDim2.new(0, PAD, 0, 452),
+UI.btnMarkerShow.TextSize = 11
+UI.btnMarkerLock.TextSize = 11
+UI.markerLabel = makeLabel(pageRoute, "Seret tombol bulat ke tombol panen, lalu kunci", UDim2.new(0, PAD, 0, 452),
     UDim2.new(1, -PAD - RPAD, 0, 20), Enum.TextXAlignment.Left, Color3.fromRGB(255, 200, 120), 11)
-markerLabel.TextTruncate = Enum.TextTruncate.AtEnd
+UI.markerLabel.TextTruncate = Enum.TextTruncate.AtEnd
 addSetting(pageRoute, "Coba ulang per titik (kali)",   "retryPerPoint", 478, "int", 50)
 addSetting(pageRoute, "Look-ahead jalur (stud)",       "lookahead", 506, "num", 50)
 addSetting(pageRoute, "Tunggu sebelum panen (detik)",  "preHarvestDelay", 534, "num", 50)
@@ -456,33 +457,33 @@ addSetting(pageRoute, "Tombol panen (mode 1)",         "harvestKey", 590, "text"
 addSetting(pageRoute, "Kata notifikasi panen",         "harvestNotif", 618, "text", 80, "harvested")
 addSetting(pageRoute, "Hitung angka xN (1=ya)",        "countAmount", 646, "int", 50)
 addSetting(pageRoute, "Geser saat nabrak (stud)",      "sidestep", 674, "num", 50)
-local btnDrop = makeButton(pageRoute, "🗑 Drop: Start", COLORS.green,
+UI.btnDrop = makeButton(pageRoute, "🗑 Drop: Start", COLORS.green,
     UDim2.new(0, PAD, 0, 704), UDim2.new(1, -PAD - RPAD, 0, 30))
 
 ------------------------------------------------------------------
 -- HALAMAN PETI
 ------------------------------------------------------------------
-local btnAuto = makeButton(pageChest, "📦 Auto Simpan: ON", COLORS.green,
+UI.btnAuto = makeButton(pageChest, "📦 Auto Simpan: ON", COLORS.green,
     UDim2.new(0, PAD, 0, 8), UDim2.new(0, halfR, 0, 30))
-local btnScan = makeButton(pageChest, "🔍 Scan Peti", COLORS.blue,
+UI.btnScan = makeButton(pageChest, "🔍 Scan Peti", COLORS.blue,
     UDim2.new(0, PAD + halfR + 6, 0, 8), UDim2.new(0, halfR, 0, 30))
 
-local chestInfo = makeLabel(pageChest, "Peti: 0 | Penuh: 0 | Tersimpan: 0 item",
+UI.chestInfo = makeLabel(pageChest, "Peti: 0 | Penuh: 0 | Tersimpan: 0 item",
     UDim2.new(0, PAD, 0, 42), UDim2.new(1, -PAD - RPAD, 0, 20), Enum.TextXAlignment.Left, COLORS.sub, 11)
 
 local chestList = makeList(pageChest, 64, 70)
 
-local btnCalib = makeButton(pageChest, "🎯 Kalibrasi Drag", COLORS.blue,
+UI.btnCalib = makeButton(pageChest, "🎯 Kalibrasi Drag", COLORS.blue,
     UDim2.new(0, PAD, 0, 140), UDim2.new(1, -PAD - RPAD, 0, 28))
 
-local calibLabel = makeLabel(pageChest, "Kalibrasi: belum diatur", UDim2.new(0, PAD, 0, 170),
+UI.calibLabel = makeLabel(pageChest, "Kalibrasi: belum diatur", UDim2.new(0, PAD, 0, 170),
     UDim2.new(1, -PAD - RPAD, 0, 20), Enum.TextXAlignment.Left, Color3.fromRGB(255, 170, 120), 11)
 
-local btnInspect = makeButton(pageChest, "🔎 Cek Objek Sekitar (cari nama chest)", COLORS.grey,
+UI.btnInspect = makeButton(pageChest, "🔎 Cek Objek Sekitar (cari nama chest)", COLORS.grey,
     UDim2.new(0, PAD, 0, 196), UDim2.new(1, -PAD - RPAD, 0, 28))
-btnInspect.TextSize = 11
+UI.btnInspect.TextSize = 11
 
-local btnStoreNow = makeButton(pageChest, "💾 Simpan ke Trunk Sekarang", COLORS.green,
+UI.btnStoreNow = makeButton(pageChest, "💾 Simpan ke Trunk Sekarang", COLORS.green,
     UDim2.new(0, PAD, 0, 232), UDim2.new(1, -PAD - RPAD, 0, 28))
 
 addSetting(pageChest, "Nama peti (pisah koma)",       "chestKeywords", 264, "text", 110, "trunk, chest")
@@ -575,11 +576,11 @@ end
 local function updateChestInfo()
     local full = 0
     for _, c in ipairs(chests) do if c.full then full += 1 end end
-    chestInfo.Text = string.format("Peti: %d | Penuh: %d | Tersimpan: %d item",
+    UI.chestInfo.Text = string.format("Peti: %d | Penuh: %d | Tersimpan: %d item",
         #chests, full, stats.deposited)
 end
 
-btnResetHarvest.MouseButton1Click:Connect(function()
+UI.btnResetHarvest.MouseButton1Click:Connect(function()
     stats.harvested = 0
     stats.loops = 0
     stats.deposited = 0
@@ -639,8 +640,8 @@ local function addPoint(kind)
     setStatus(string.format("Titik %d (%s) ditambahkan", #points, kind == "action" and "Panen" or "Jalan"))
 end
 
-btnAddE.MouseButton1Click:Connect(function() addPoint("action") end)
-btnAddWalk.MouseButton1Click:Connect(function() addPoint("walk") end)
+UI.btnAddE.MouseButton1Click:Connect(function() addPoint("action") end)
+UI.btnAddWalk.MouseButton1Click:Connect(function() addPoint("walk") end)
 
 ------------------------------------------------------------------
 -- PILIH RUTE (window minimize, tampil 2 tombol titik + tombol Selesai)
@@ -660,13 +661,13 @@ local pickPanel = new("Frame", {
 corner(pickPanel, 10)
 new("UIStroke", { Color = COLORS.orange, Thickness = 1.5 }, pickPanel)
 
-local btnPickPanen = makeButton(pickPanel, "📍 Titik Panen", COLORS.green,
+UI.btnPickPanen = makeButton(pickPanel, "📍 Titik Panen", COLORS.green,
     UDim2.new(0, 6, 0.5, 0), UDim2.new(0, 78, 0, 26), Vector2.new(0, 0.5))
-local btnPickJalan = makeButton(pickPanel, "🚶 Titik Jalan", COLORS.blue,
+UI.btnPickJalan = makeButton(pickPanel, "🚶 Titik Jalan", COLORS.blue,
     UDim2.new(0, 88, 0.5, 0), UDim2.new(0, 78, 0, 26), Vector2.new(0, 0.5))
-local btnPickDone = makeButton(pickPanel, "✓ Selesai", COLORS.red,
+UI.btnPickDone = makeButton(pickPanel, "✓ Selesai", COLORS.red,
     UDim2.new(1, -6, 0.5, 0), UDim2.new(0, 72, 0, 26), Vector2.new(1, 0.5))
-for _, b in ipairs({ btnPickPanen, btnPickJalan, btnPickDone }) do
+for _, b in ipairs({ UI.btnPickPanen, UI.btnPickJalan, UI.btnPickDone }) do
     b.TextSize = 10
     b.ZIndex = 21
 end
@@ -689,16 +690,16 @@ local function updatePickLabels()
     for _, pt in ipairs(points) do
         if pt.type == "action" then a += 1 else w += 1 end
     end
-    btnPickPanen.Text = string.format("📍 Panen (%d)", a)
-    btnPickJalan.Text = string.format("🚶 Jalan (%d)", w)
+    UI.btnPickPanen.Text = string.format("📍 Panen (%d)", a)
+    UI.btnPickJalan.Text = string.format("🚶 Jalan (%d)", w)
 end
 
 local function endPickRoute()
     if not picking then return end
     picking = false
     pickPanel.Visible = false
-    btnPickRoute.Text = "🧭 Pilih Rute"
-    btnPickRoute.BackgroundColor3 = COLORS.orange
+    UI.btnPickRoute.Text = "🧭 Pilih Rute"
+    UI.btnPickRoute.BackgroundColor3 = COLORS.orange
     if setMinimized and not pickWasMin then setMinimized(false) end -- window kembali seperti semula
     setStatus(string.format("Pilih rute selesai (%d titik)", #points))
 end
@@ -708,8 +709,8 @@ local function startPickRoute()
     if calibStep > 0 then setStatus("Selesaikan kalibrasi dulu"); return end
     picking = true
     pickWasMin = minimized
-    btnPickRoute.Text = "✓ Selesai Pilih Rute"
-    btnPickRoute.BackgroundColor3 = COLORS.red
+    UI.btnPickRoute.Text = "✓ Selesai Pilih Rute"
+    UI.btnPickRoute.BackgroundColor3 = COLORS.red
     updatePickLabels()
     if setMinimized then setMinimized(true) end
     pickPanel.Visible = true
@@ -717,25 +718,25 @@ local function startPickRoute()
     setStatus("Pilih rute: berdiri di lokasi, tekan tombol titik, lalu Selesai")
 end
 
-btnPickRoute.MouseButton1Click:Connect(function()
+UI.btnPickRoute.MouseButton1Click:Connect(function()
     if picking then endPickRoute() else startPickRoute() end
 end)
-btnPickPanen.MouseButton1Click:Connect(function()
+UI.btnPickPanen.MouseButton1Click:Connect(function()
     addPoint("action")
     updatePickLabels()
 end)
-btnPickJalan.MouseButton1Click:Connect(function()
+UI.btnPickJalan.MouseButton1Click:Connect(function()
     addPoint("walk")
     updatePickLabels()
 end)
-btnPickDone.MouseButton1Click:Connect(endPickRoute)
+UI.btnPickDone.MouseButton1Click:Connect(endPickRoute)
 
-btnUndo.MouseButton1Click:Connect(function()
+UI.btnUndo.MouseButton1Click:Connect(function()
     if running then return end
     table.remove(points)
     refreshList()
 end)
-btnClear.MouseButton1Click:Connect(function()
+UI.btnClear.MouseButton1Click:Connect(function()
     if running then return end
     points = {}
     refreshList()
@@ -747,7 +748,7 @@ task.spawn(function()
         local _, _, root = getChar()
         if root then
             local p = root.Position
-            coordLabel.Text = string.format("Posisi: %.1f, %.1f, %.1f", p.X, p.Y, p.Z)
+            UI.coordLabel.Text = string.format("Posisi: %.1f, %.1f, %.1f", p.X, p.Y, p.Z)
         end
         updateStats()
         task.wait(0.2)
@@ -1041,7 +1042,7 @@ local function resetChests()
     updateChestInfo()
 end
 
-btnScan.MouseButton1Click:Connect(function()
+UI.btnScan.MouseButton1Click:Connect(function()
     local n, info = scanChests()
     local extra = ""
     if info.outside > 0 then
@@ -1091,18 +1092,18 @@ local function inspectNearby()
         setStatus("Objek: " .. table.concat(names, ", ") .. " (lihat F9)")
     end
 end
-btnInspect.MouseButton1Click:Connect(inspectNearby)
+UI.btnInspect.MouseButton1Click:Connect(inspectNearby)
 
-btnResetChest.MouseButton1Click:Connect(function()
+UI.btnResetChest.MouseButton1Click:Connect(function()
     if running then setStatus("Stop dulu sebelum reset peti"); return end
     resetChests()
     setStatus("Peti direset. Scan ulang untuk menandai")
 end)
 
-btnAuto.MouseButton1Click:Connect(function()
+UI.btnAuto.MouseButton1Click:Connect(function()
     config.autoStore = not config.autoStore
-    btnAuto.Text = config.autoStore and "📦 Auto Simpan: ON" or "📦 Auto Simpan: OFF"
-    btnAuto.BackgroundColor3 = config.autoStore and COLORS.green or COLORS.grey
+    UI.btnAuto.Text = config.autoStore and "📦 Auto Simpan: ON" or "📦 Auto Simpan: OFF"
+    UI.btnAuto.BackgroundColor3 = config.autoStore and COLORS.green or COLORS.grey
 end)
 
 ------------------------------------------------------------------
@@ -1110,16 +1111,16 @@ end)
 ------------------------------------------------------------------
 local function updateCalibLabel()
     calibBanner.Visible = calibStep > 0
-    btnBannerSkip.Visible = (calibStep == 3 or calibStep == 4)
-    btnBannerRedo.Visible = (calibStep == 3)
-    btnBannerSkip.Text = (calibStep == 4) and "⏭ Lewati Sort" or "⏭ Lewati Confirm"
+    UI.btnBannerSkip.Visible = (calibStep == 3 or calibStep == 4)
+    UI.btnBannerRedo.Visible = (calibStep == 3)
+    UI.btnBannerSkip.Text = (calibStep == 4) and "⏭ Lewati Sort" or "⏭ Lewati Confirm"
     if calib.slot and calib.drop then
-        calibLabel.TextColor3 = Color3.fromRGB(150, 230, 170)
-        calibLabel.Text = string.format("Kalibrasi OK | confirm: %s | sort: %s",
+        UI.calibLabel.TextColor3 = Color3.fromRGB(150, 230, 170)
+        UI.calibLabel.Text = string.format("Kalibrasi OK | confirm: %s | sort: %s",
             calib.confirm and "ya" or "tidak", calib.sort and "ya" or "tidak")
     else
-        calibLabel.TextColor3 = Color3.fromRGB(255, 170, 120)
-        calibLabel.Text = "Kalibrasi: belum diatur"
+        UI.calibLabel.TextColor3 = Color3.fromRGB(255, 170, 120)
+        UI.calibLabel.Text = "Kalibrasi: belum diatur"
     end
 end
 
@@ -1142,8 +1143,8 @@ end
 local function finishCalib(msg)
     calibStep = 0
     calibIgnore = false
-    btnCalib.Text = "🎯 Kalibrasi Drag"
-    btnCalib.BackgroundColor3 = COLORS.blue
+    UI.btnCalib.Text = "🎯 Kalibrasi Drag"
+    UI.btnCalib.BackgroundColor3 = COLORS.blue
     updateCalibLabel()
     if setMinimized and not calibWasMin then setMinimized(false) end -- munculkan window kembali
     setStatus(msg)
@@ -1171,25 +1172,25 @@ end
 
 local function enterStep3()
     calibStep = 3
-    btnCalib.Text = "⏭ Lewati Confirm"
+    UI.btnCalib.Text = "⏭ Lewati Confirm"
     updateCalibLabel()
     triggerConfirmPopup()
 end
 
 local function enterStep4()
     calibStep = 4
-    btnCalib.Text = "⏭ Lewati Sort"
+    UI.btnCalib.Text = "⏭ Lewati Sort"
     updateCalibLabel()
     setStatus("4/4 Klik tombol SORT di layar (atau tekan Lewati)")
 end
 
-btnBannerCancel.MouseButton1Click:Connect(function()
+UI.btnBannerCancel.MouseButton1Click:Connect(function()
     if calibStep > 0 then finishCalib("Kalibrasi dibatalkan") end
 end)
-btnBannerRedo.MouseButton1Click:Connect(function()
+UI.btnBannerRedo.MouseButton1Click:Connect(function()
     if calibStep == 3 then triggerConfirmPopup() end
 end)
-btnBannerSkip.MouseButton1Click:Connect(function()
+UI.btnBannerSkip.MouseButton1Click:Connect(function()
     if calibStep == 3 then
         calib.confirm = nil
         enterStep4()
@@ -1199,7 +1200,7 @@ btnBannerSkip.MouseButton1Click:Connect(function()
     end
 end)
 
-btnCalib.MouseButton1Click:Connect(function()
+UI.btnCalib.MouseButton1Click:Connect(function()
     if running then setStatus("Stop dulu sebelum kalibrasi"); return end
     if picking then endPickRoute() end
     if calibStep > 0 then
@@ -1216,10 +1217,10 @@ btnCalib.MouseButton1Click:Connect(function()
     end
     calib = { slot = nil, drop = nil, confirm = nil, sort = nil }
     calibStep = 1
-    btnCalib.Text = "⏹ Batalkan kalibrasi"
+    UI.btnCalib.Text = "⏹ Batalkan kalibrasi"
     calibWasMin = minimized
     if setMinimized then setMinimized(true) end -- minimize otomatis, perintah tampil di banner
-    btnCalib.BackgroundColor3 = COLORS.orange
+    UI.btnCalib.BackgroundColor3 = COLORS.orange
     updateCalibLabel()
     setStatus("1/4 Buka peti (F), klik ITEM yang mau dipindah (titik awal seret)")
 end)
@@ -1285,26 +1286,26 @@ local function updateMarkerUI()
     markerFrame.Visible = markerShown
     markerFrame.Active = not markerLocked -- terkunci: sentuhan menembus ke game
     markerFrame.BackgroundColor3 = markerLocked and COLORS.red or COLORS.green
-    btnMarkerShow.Text = markerShown and "👁 Tombol: Tampil" or "🚫 Tombol: Sembunyi"
-    btnMarkerShow.BackgroundColor3 = markerShown and COLORS.green or COLORS.grey
-    btnMarkerLock.Text = markerLocked and "🔒 Posisi: Terkunci" or "🔓 Posisi: Terbuka"
-    btnMarkerLock.BackgroundColor3 = markerLocked and COLORS.red or COLORS.blue
+    UI.btnMarkerShow.Text = markerShown and "👁 Tombol: Tampil" or "🚫 Tombol: Sembunyi"
+    UI.btnMarkerShow.BackgroundColor3 = markerShown and COLORS.green or COLORS.grey
+    UI.btnMarkerLock.Text = markerLocked and "🔒 Posisi: Terkunci" or "🔓 Posisi: Terbuka"
+    UI.btnMarkerLock.BackgroundColor3 = markerLocked and COLORS.red or COLORS.blue
     if markerLocked then
-        markerLabel.Text = "Posisi terkunci (tombol bulat merah)"
+        UI.markerLabel.Text = "Posisi terkunci (tombol bulat merah)"
     elseif not markerShown then
-        markerLabel.Text = "Tombol disembunyikan, tampilkan untuk menggeser"
+        UI.markerLabel.Text = "Tombol disembunyikan, tampilkan untuk menggeser"
     else
-        markerLabel.Text = "Seret tombol bulat ke tombol panen, lalu kunci"
+        UI.markerLabel.Text = "Seret tombol bulat ke tombol panen, lalu kunci"
     end
 end
 
-btnMarkerShow.MouseButton1Click:Connect(function()
+UI.btnMarkerShow.MouseButton1Click:Connect(function()
     markerShown = not markerShown
     updateMarkerUI()
     setStatus(markerShown and "Tombol bulat ditampilkan" or "Tombol bulat disembunyikan (posisi tetap dipakai)")
 end)
 
-btnMarkerLock.MouseButton1Click:Connect(function()
+UI.btnMarkerLock.MouseButton1Click:Connect(function()
     markerLocked = not markerLocked
     updateMarkerUI()
     setStatus(markerLocked and "Posisi tombol bulat dikunci" or "Posisi tombol bulat dibuka, bisa digeser")
@@ -2249,18 +2250,18 @@ end)
 -- item 1..5 -> seret ke titik drop -> lepas -> 1 detik -> klik OK
 -- setelah item 5: klik Sort, lalu ulang dari item 1
 ------------------------------------------------------------------
-local DROP_ITEMS = {
+UI.DROP_ITEMS = {
     Vector2.new(429, 260),
     Vector2.new(461, 266),
     Vector2.new(501, 266),
     Vector2.new(529, 264),
     Vector2.new(559, 263),
 }
-local DROP_POINT   = Vector2.new(487, 182)
-local DROP_OK      = Vector2.new(477, 374)
-local DROP_SORT    = Vector2.new(545, 427)
-local DROP_OK_WAIT = 0.5   -- tunggu setelah lepas sebelum klik OK (detik)
-local DROP_GAP     = 0.4   -- jeda setelah klik OK / Sort (detik)
+UI.DROP_POINT   = Vector2.new(487, 182)
+UI.DROP_OK      = Vector2.new(477, 374)
+UI.DROP_SORT    = Vector2.new(545, 427)
+UI.DROP_OK_WAIT = 0.5   -- tunggu setelah lepas sebelum klik OK (detik)
+UI.DROP_GAP     = 0.4   -- jeda setelah klik OK / Sort (detik)
 
 local dropping = false
 local dropId = 0
@@ -2273,8 +2274,8 @@ local function dropWait(seconds, id)
 end
 
 local function updateDropButton()
-    btnDrop.Text = dropping and "⏹ Drop: Stop" or "🗑 Drop: Start"
-    btnDrop.BackgroundColor3 = dropping and COLORS.red or COLORS.green
+    UI.btnDrop.Text = dropping and "⏹ Drop: Stop" or "🗑 Drop: Start"
+    UI.btnDrop.BackgroundColor3 = dropping and COLORS.red or COLORS.green
 end
 
 local function stopDrop(msg)
@@ -2299,32 +2300,32 @@ local function startDrop()
         local round = 0
         while dropAlive(myId) do
             round += 1
-            for i, itemPos in ipairs(DROP_ITEMS) do
+            for i, itemPos in ipairs(UI.DROP_ITEMS) do
                 if not dropAlive(myId) then break end
-                setStatus(string.format("Drop putaran %d | item %d/%d diseret", round, i, #DROP_ITEMS))
+                setStatus(string.format("Drop putaran %d | item %d/%d diseret", round, i, #UI.DROP_ITEMS))
                 -- panel script disembunyikan sesaat jika menutupi titik seret
                 local mainWas = main.Visible
-                local hide = insideMain(itemPos) or insideMain(DROP_POINT)
+                local hide = insideMain(itemPos) or insideMain(UI.DROP_POINT)
                 if hide then main.Visible = false end
-                dragMouse(itemPos, DROP_POINT)
+                dragMouse(itemPos, UI.DROP_POINT)
                 if hide then main.Visible = mainWas end
                 if not dropAlive(myId) then break end
 
-                dropWait(DROP_OK_WAIT, myId)
+                dropWait(UI.DROP_OK_WAIT, myId)
                 if not dropAlive(myId) then break end
                 setStatus(string.format("Drop putaran %d | item %d klik OK", round, i))
-                clickGuarded(DROP_OK)
-                dropWait(DROP_GAP, myId)
+                clickGuarded(UI.DROP_OK)
+                dropWait(UI.DROP_GAP, myId)
             end
             if not dropAlive(myId) then break end
             setStatus(string.format("Drop putaran %d | klik Sort", round))
-            clickGuarded(DROP_SORT)
-            dropWait(DROP_GAP + 0.3, myId)
+            clickGuarded(UI.DROP_SORT)
+            dropWait(UI.DROP_GAP + 0.3, myId)
         end
     end)
 end
 
-btnDrop.MouseButton1Click:Connect(function()
+UI.btnDrop.MouseButton1Click:Connect(function()
     if dropping then stopDrop("Drop dihentikan") else startDrop() end
 end)
 updateDropButton()
@@ -2333,8 +2334,8 @@ updateDropButton()
 -- START / STOP
 ------------------------------------------------------------------
 local function updateButtons()
-    btnStart.BackgroundColor3 = running and COLORS.grey or COLORS.green
-    btnStop.BackgroundColor3  = running and COLORS.red or COLORS.grey
+    UI.btnStart.BackgroundColor3 = running and COLORS.grey or COLORS.green
+    UI.btnStop.BackgroundColor3  = running and COLORS.red or COLORS.grey
 end
 updateButtons()
 
@@ -2453,10 +2454,10 @@ local function startRun()
     end)
 end
 
-btnStart.MouseButton1Click:Connect(startRun)
+UI.btnStart.MouseButton1Click:Connect(startRun)
 
 -- Simpan ke Trunk sekarang, tanpa menunggu waktu simpan otomatis
-btnStoreNow.MouseButton1Click:Connect(function()
+UI.btnStoreNow.MouseButton1Click:Connect(function()
     if calibStep > 0 then setStatus("Selesaikan kalibrasi dulu"); return end
     if running then
         -- sedang Start: simpan dijalankan begitu titik yang sedang dituju selesai
@@ -2483,7 +2484,7 @@ btnStoreNow.MouseButton1Click:Connect(function()
         stopRun(msgs[res] or "Simpan selesai")
     end)
 end)
-btnStop.MouseButton1Click:Connect(function()
+UI.btnStop.MouseButton1Click:Connect(function()
     if dropping then stopDrop("Drop dihentikan") end
     if running then stopRun("Dihentikan") end
 end)
@@ -2493,7 +2494,7 @@ end)
 ------------------------------------------------------------------
 setMinimized = function(state)
     minimized = state
-    btnMin.Text = minimized and "+" or "–"
+    UI.btnMin.Text = minimized and "+" or "–"
     if minimized then
         content.Visible = false
         TweenService:Create(main, TweenInfo.new(0.2, Enum.EasingStyle.Quad),
@@ -2506,9 +2507,9 @@ setMinimized = function(state)
         end)
     end
 end
-btnMin.MouseButton1Click:Connect(function() setMinimized(not minimized) end)
+UI.btnMin.MouseButton1Click:Connect(function() setMinimized(not minimized) end)
 
-btnClose.MouseButton1Click:Connect(function()
+UI.btnClose.MouseButton1Click:Connect(function()
     running = false
     runId += 1
     dropping = false
