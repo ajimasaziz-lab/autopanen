@@ -193,15 +193,15 @@ end
 local camera = workspace.CurrentCamera
 local vpY = camera and camera.ViewportSize.Y or 700
 
-local WIN_W   = 310
-local TITLE_H = 40
-local STRIP_H = 24
-local TAB_H   = 34
-local VIEW_H  = math.clamp(math.floor(vpY * 0.4), 150, 250)
-local FOOT_H  = 62
+local WIN_W   = 250
+local TITLE_H = 32
+local STRIP_H = 20
+local TAB_H   = 28
+local VIEW_H  = math.clamp(math.floor(vpY * 0.28), 110, 170)
+local FOOT_H  = 50
 local CONTENT_H = TAB_H + VIEW_H + FOOT_H
 local EXP_H   = TITLE_H + STRIP_H + CONTENT_H
-local PAD     = 10
+local PAD     = 8
 local halfW   = (WIN_W - PAD * 3) / 2
 
 local ROUTE_CANVAS = 742
@@ -217,7 +217,8 @@ local gui = new("ScreenGui", {
 local main = new("Frame", {
     Name = "Main",
     Size = UDim2.new(0, WIN_W, 0, EXP_H),
-    Position = UDim2.new(0.5, -WIN_W / 2, 0.5, -EXP_H / 2),
+    AnchorPoint = Vector2.new(0.5, 0.5),
+    Position = UDim2.new(0.5, 0, 0.5, 0),   -- selalu di tengah layar saat pertama dijalankan
     BackgroundColor3 = COLORS.bg,
     BorderSizePixel = 0,
     ClipsDescendants = true,
@@ -275,20 +276,20 @@ local titleBar = new("Frame", {
 }, main)
 corner(titleBar, 12)
 
-local titleLabel = makeLabel(titleBar, "🌾 Auto Panen",
-    UDim2.new(0, 10, 0, 0), UDim2.new(0, 110, 1, 0), Enum.TextXAlignment.Left, COLORS.text, 14)
+local titleLabel = makeLabel(titleBar, "🌾 Panen",
+    UDim2.new(0, 8, 0, 0), UDim2.new(0, 60, 1, 0), Enum.TextXAlignment.Left, COLORS.text, 13)
 titleLabel.Font = Enum.Font.GothamBold
 
 local btnClose = makeButton(titleBar, "✕", COLORS.red,
-    UDim2.new(1, -8, 0.5, 0), UDim2.new(0, 24, 0, 24), Vector2.new(1, 0.5))
+    UDim2.new(1, -6, 0.5, 0), UDim2.new(0, 22, 0, 22), Vector2.new(1, 0.5))
 local btnMin = makeButton(titleBar, "–", COLORS.grey,
-    UDim2.new(1, -38, 0.5, 0), UDim2.new(0, 24, 0, 24), Vector2.new(1, 0.5))
+    UDim2.new(1, -32, 0.5, 0), UDim2.new(0, 22, 0, 22), Vector2.new(1, 0.5))
 local btnStop = makeButton(titleBar, "■ Stop", COLORS.red,
-    UDim2.new(1, -68, 0.5, 0), UDim2.new(0, 52, 0, 24), Vector2.new(1, 0.5))
+    UDim2.new(1, -58, 0.5, 0), UDim2.new(0, 48, 0, 22), Vector2.new(1, 0.5))
 local btnStart = makeButton(titleBar, "▶ Start", COLORS.green,
-    UDim2.new(1, -126, 0.5, 0), UDim2.new(0, 52, 0, 24), Vector2.new(1, 0.5))
-btnStop.TextSize = 11
-btnStart.TextSize = 11
+    UDim2.new(1, -110, 0.5, 0), UDim2.new(0, 48, 0, 22), Vector2.new(1, 0.5))
+btnStop.TextSize = 10
+btnStart.TextSize = 10
 
 local statsStrip = new("Frame", {
     Name = "StatsStrip",
@@ -299,7 +300,7 @@ local statsStrip = new("Frame", {
 }, main)
 
 local statsLabel = makeLabel(statsStrip, "🌱 Panen: 0  |  🔁 Loop: 0  |  ⏱ 00:00",
-    UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 1, 0), Enum.TextXAlignment.Center, Color3.fromRGB(150, 230, 170), 12)
+    UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 1, 0), Enum.TextXAlignment.Center, Color3.fromRGB(150, 230, 170), 11)
 statsLabel.Font = Enum.Font.GothamBold
 
 local content = new("Frame", {
@@ -310,9 +311,9 @@ local content = new("Frame", {
 }, main)
 
 local tabRoute = makeButton(content, "🗺 Rute", COLORS.blue,
-    UDim2.new(0, PAD, 0, 4), UDim2.new(0, halfW, 0, 26))
+    UDim2.new(0, PAD, 0, 3), UDim2.new(0, halfW, 0, 22))
 local tabChest = makeButton(content, "📦 Peti", COLORS.grey,
-    UDim2.new(0, PAD * 2 + halfW, 0, 4), UDim2.new(0, halfW, 0, 26))
+    UDim2.new(0, PAD * 2 + halfW, 0, 3), UDim2.new(0, halfW, 0, 22))
 
 local function makePage(canvasH, visible)
     return new("ScrollingFrame", {
@@ -347,15 +348,15 @@ local footer = new("Frame", {
 }, content)
 
 local btnResetHarvest = makeButton(footer, "♻ Reset Panen", COLORS.orange,
-    UDim2.new(0, PAD, 0, 4), UDim2.new(0, halfW, 0, 28))
+    UDim2.new(0, PAD, 0, 3), UDim2.new(0, halfW, 0, 24))
 local btnResetChest = makeButton(footer, "♻ Reset Peti", COLORS.orange,
-    UDim2.new(0, PAD * 2 + halfW, 0, 4), UDim2.new(0, halfW, 0, 28))
+    UDim2.new(0, PAD * 2 + halfW, 0, 3), UDim2.new(0, halfW, 0, 24))
 
-local statusLabel = makeLabel(footer, "Status: Siap", UDim2.new(0, PAD, 0, 36),
-    UDim2.new(1, -PAD * 2, 0, 22), Enum.TextXAlignment.Left, COLORS.sub, 11)
+local statusLabel = makeLabel(footer, "Status: Siap", UDim2.new(0, PAD, 0, 29),
+    UDim2.new(1, -PAD * 2, 0, 18), Enum.TextXAlignment.Left, COLORS.sub, 11)
 statusLabel.TextTruncate = Enum.TextTruncate.AtEnd
 
-local RPAD = PAD + 6
+local RPAD = PAD + 4
 
 local function addSetting(parent, labelText, key, y, kind, boxW, placeholder)
     boxW = boxW or 64
@@ -660,13 +661,13 @@ corner(pickPanel, 10)
 new("UIStroke", { Color = COLORS.orange, Thickness = 1.5 }, pickPanel)
 
 local btnPickPanen = makeButton(pickPanel, "📍 Titik Panen", COLORS.green,
-    UDim2.new(0, 6, 0.5, 0), UDim2.new(0, 100, 0, 28), Vector2.new(0, 0.5))
+    UDim2.new(0, 6, 0.5, 0), UDim2.new(0, 78, 0, 26), Vector2.new(0, 0.5))
 local btnPickJalan = makeButton(pickPanel, "🚶 Titik Jalan", COLORS.blue,
-    UDim2.new(0, 110, 0.5, 0), UDim2.new(0, 100, 0, 28), Vector2.new(0, 0.5))
+    UDim2.new(0, 88, 0.5, 0), UDim2.new(0, 78, 0, 26), Vector2.new(0, 0.5))
 local btnPickDone = makeButton(pickPanel, "✓ Selesai", COLORS.red,
-    UDim2.new(1, -6, 0.5, 0), UDim2.new(0, 84, 0, 28), Vector2.new(1, 0.5))
+    UDim2.new(1, -6, 0.5, 0), UDim2.new(0, 72, 0, 26), Vector2.new(1, 0.5))
 for _, b in ipairs({ btnPickPanen, btnPickJalan, btnPickDone }) do
-    b.TextSize = 11
+    b.TextSize = 10
     b.ZIndex = 21
 end
 
