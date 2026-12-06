@@ -1,5 +1,5 @@
 --[[
-    🌾 AUTO PANEN + AUTO SIMPAN KE PETI (Trunk) - versi drag & drop
+    🌾 AUTO PANEN + AUTO SIMPAN KE PETI (Trunk) + RENDER ON/OFF
     - Titik Panen : player berjalan (WASD) ke titik, tunggu 1 detik, lalu panen
                     (mode 2 = klik lewat TOMBOL BULAT melayang yang digeser ke tombol
                     panen di layar, lalu dikunci; mode 1 = tekan tombol F), lanjut
@@ -7,28 +7,23 @@
     - Auto simpan berjalan berkala: tiap N menit (pengaturan "Simpan otomatis tiap", tab Peti)
     - SIMPAN BERGANTIAN: simpan ke-1 masuk peti #1, simpan ke-2 masuk peti #2, dst.
       Setelah peti terakhir, kembali ke peti #1. Peti PENUH / tidak terjangkau dilewati.
-      (Atur di tab Peti: "Simpan bergantian (1=ya)")
     - Penghitung panen membaca teks notifikasi di layar ("Harvested ... xN")
     - Urutan rute BOLAK-BALIK: 1-2-3-4-5-6 lalu 5-4-3-2-1, lalu ulang
-    - Saat PANEN: karakter hanya bergerak di GARIS RUTE antar titik (tidak melenceng).
-    - MENUJU PETI: karakter mengikuti titik-titik rute dulu sampai titik rute terdekat
-      dengan peti, baru menghitung rute (Pathfinding) & mendekati peti. Langkahnya dicatat.
-    - SELESAI SIMPAN: karakter mundur lewat jejak yang tadi dilalui, lalu MASUK KE TITIK
-      RUTE TERDEKAT dulu, baru lanjut panen menyusuri jalur (tidak memotong lurus).
-    - Awal Start / posisi di luar jalur: masuk titik rute terdekat dulu.
-    - NABRAK: lompat sekali, lalu mundur & geser ke samping (kanan/kiri bergantian,
-      makin jauh) untuk memutari halangan. Atur di "Geser saat nabrak (stud)".
-    - Auto simpan: buka peti (tunggu 3 detik) lalu ulangi siklus 4 titik kalibrasi:
-        titik 1 = tekan & tahan item, seret ke titik 2 (area peti, sisi kiri),
-        tunggu sebentar sampai tombol konfirmasi muncul, klik titik 3 (Confirm),
-        lalu klik titik 4 (tombol Sort) agar item berikutnya naik ke slot pertama.
-    - Scan peti: nama default "trunk, chest" (otomatis kena "Mimic Chest").
-      Dikecualikan: "Trunk_Type", "Tree_Trunk_Type" + versi bernomor, mis. "Trunk_Type1" (atur di "Kecualikan nama", tab Peti).
-    - Tombol "Pilih Rute" (tab Rute): window minimize, tampil tombol Titik Panen, Titik Jalan, dan Selesai.
-    - Perlu KALIBRASI DRAG sekali (tab Peti)
-    - AUTO DROP (tab Rute, tombol "🗑 Drop: Start/Stop"): item 1..5 diseret ke titik drop,
-      lepas, 0.5 detik kemudian klik OK; setelah item 5 klik Sort, lalu ulang dari item 1.
+    - Auto simpan: buka peti lalu ulangi siklus 4 titik kalibrasi (item, area peti, Confirm, Sort)
+    - AUTO DROP (tab Rute): item 1..5 diseret ke titik drop, klik OK; setelah item 5 klik Sort
+    - RENDER ON/OFF: tombol 🖥 di title bar (tetap terlihat saat minimize).
+      Render mati = layar hitam, tapi game & script tetap jalan.
+    - Tetap jalan setelah rejoin / pindah server / pindah map (queue_on_teleport).
+      Simpan script ini sebagai "AutoPanen.lua" di folder workspace executor,
+      atau isi getgenv().AutoPanenURL = "link raw" sebelum menjalankan.
 ]]
+
+------------------------------------------------------------------
+-- ANTI DOBEL + TUNGGU LOADING
+------------------------------------------------------------------
+local MY_ID = tostring(os.clock()) .. math.random(1, 1e6)
+getgenv().AutoPanenID = MY_ID
+if not game:IsLoaded() then game.Loaded:Wait() end
 
 local Players      = game:GetService("Players")
 local UIS          = game:GetService("UserInputService")
@@ -36,9 +31,43 @@ local TweenService = game:GetService("TweenService")
 local GuiService   = game:GetService("GuiService")
 local VIM          = game:GetService("VirtualInputManager")
 local PathfindingService = game:GetService("PathfindingService")
+local RunService   = game:GetService("RunService")
 
 local player = Players.LocalPlayer
+while not player do task.wait() player = Players.LocalPlayer end
+do
+    local ch = player.Character or player.CharacterAdded:Wait()
+    ch:WaitForChild("HumanoidRootPart", 10)
+end
 local UI = {} -- wadah elemen GUI (supaya tidak melewati batas 200 variabel local Luau)
+
+------------------------------------------------------------------
+-- RENDER ON/OFF (status ikut ke server berikutnya)
+------------------------------------------------------------------
+if getgenv().RenderOff == nil then getgenv().RenderOff = false end
+local function applyRender()
+    pcall(function() RunService:Set3dRenderingEnabled(not getgenv().RenderOff) end)
+end
+
+------------------------------------------------------------------
+-- AUTO JALAN LAGI SETELAH TELEPORT / REJOIN / PINDAH MAP
+------------------------------------------------------------------
+do
+    local queueTP = queue_on_teleport or (syn and syn.queue_on_teleport) or (fluxus and fluxus.queue_on_teleport)
+    if queueTP then
+        player.OnTeleport:Connect(function(state)
+            if state == Enum.TeleportState.Started and getgenv().AutoPanenID == MY_ID then
+                local url = getgenv().AutoPanenURL
+                queueTP(string.format([[
+                    getgenv().RenderOff = %s
+                    %s
+                ]], tostring(getgenv().RenderOff),
+                    url and ('getgenv().AutoPanenURL = "' .. url .. '" loadstring(game:HttpGet("' .. url .. '"))()')
+                    or 'if isfile and isfile("AutoPanen.lua") then loadstring(readfile("AutoPanen.lua"))() end'))
+            end
+        end)
+    end
+end
 
 ------------------------------------------------------------------
 -- HOOK OPSIONAL
@@ -58,8 +87,15 @@ local function getParent()
 end
 
 local parentGui = getParent()
-local old = parentGui:FindFirstChild("AutoPanenGUI")
-if old then old:Destroy() end
+for _, holder in ipairs({ parentGui, game:GetService("CoreGui"), player:FindFirstChildOfClass("PlayerGui") }) do
+    if holder then
+        for _, g in ipairs(holder:GetChildren()) do
+            if g.Name == "AutoPanenGUI" or g.Name == "RenderOnOffGUI" or g.Name == "RenderControlGUI" then
+                pcall(function() g:Destroy() end)
+            end
+        end
+    end
+end
 
 ------------------------------------------------------------------
 -- STATE
@@ -68,39 +104,39 @@ local config = {
     -- rute
     maxLoops        = 0,
     loopDelay       = 2,
-    preHarvestDelay = 1,       -- tunggu setelah tiba di titik, sebelum panen (detik)
-    eDelay          = 0.5,     -- jeda setelah panen selesai, sebelum ke titik berikutnya (detik)
-    harvestMode     = 2,       -- 1 = tekan tombol F, 2 = klik lewat tombol bulat melayang
-    harvestKey      = "F",     -- tombol panen (mode 1)
-    harvestNotif    = "harvested", -- kata pada notifikasi panen yang dihitung
-    chestFullNotif  = "chest full, trunk full, storage full",                    -- notifikasi peti penuh
-    confirmDelay    = 0.3,     -- tunggu setelah item diseret sebelum klik Confirm (detik)
-    sortDelay       = 0.3,     -- jeda setelah klik Confirm sebelum klik Sort (detik)
-    dragTotal       = 20,      -- jumlah seretan per kunjungan jika isi tas tidak bisa dihitung
-    countAmount     = 1,       -- 1 = tambah sesuai angka "xN" di notifikasi, 0 = hitung 1 per notifikasi
+    preHarvestDelay = 1,
+    eDelay          = 0.5,
+    harvestMode     = 2,
+    harvestKey      = "F",
+    harvestNotif    = "harvested",
+    chestFullNotif  = "chest full, trunk full, storage full",
+    confirmDelay    = 0.3,
+    sortDelay       = 0.3,
+    dragTotal       = 20,
+    countAmount     = 1,
     radius          = 3,
     stepTimeout     = 15,
     useWASD         = 1,
-    retryPerPoint   = 3,       -- berapa kali coba ulang satu titik (mundur lalu maju lagi)
-    lookahead       = 5,       -- titik bidik di depan pada garis rute (stud)
-    sidestep        = 4,       -- jarak geser ke samping saat menabrak halangan (stud)
+    retryPerPoint   = 3,
+    lookahead       = 5,
+    sidestep        = 4,
     -- peti
     autoStore       = true,
-    storeInterval   = 20,       -- simpan otomatis tiap berapa menit (0 = nonaktif)
-    chestKeywords   = "trunk, chest",  -- pisah koma; "chest" ikut mencakup "Mimic Chest"
-    chestExclude    = "Trunk_Type, Tree_Trunk_Type", -- nama yang TIDAK dianggap peti (pisah koma)
+    storeInterval   = 20,
+    chestKeywords   = "trunk, chest",
+    chestExclude    = "Trunk_Type, Tree_Trunk_Type",
     exactMatch      = 0,
     chestScanRadius = 50,
-    chestDist       = 1,       -- jarak berdiri dari peti saat membuka (stud, dari sisi peti)
-    usePathfind     = 1,       -- 1 = hitung rute dulu (Pathfinding) sebelum menuju peti
-    stuckLimit      = 3,       -- detik tanpa gerak sebelum dianggap tersangkut (menuju peti)
+    chestDist       = 1,
+    usePathfind     = 1,
+    stuckLimit      = 3,
     materialKeywords = "",
     keepKeywords    = "",
-    depositDelay    = 0.3,     -- jeda setelah klik Sort (detik)
+    depositDelay    = 0.3,
     openKey         = "F",
-    openDelay       = 3,       -- tunggu setelah menekan tombol buka peti (detik)
+    openDelay       = 3,
     closeChest      = 0,
-    rotateChest     = 1,       -- 1 = simpan bergantian antar peti, 0 = selalu peti pertama yang belum penuh
+    rotateChest     = 1,
 }
 
 local points   = {}
@@ -113,22 +149,22 @@ local stats    = { harvested = 0, loops = 0, deposited = 0, elapsed = 0, runStar
 local depositCooldown = 0
 local calib    = { slot = nil, drop = nil, confirm = nil, sort = nil }
 local calibStep = 0
-local routeIdx = nil   -- indeks titik rute terakhir yang berhasil dicapai
-local harvestPos = nil       -- Vector2 posisi tengah tombol bulat (koordinat layar)
-local markerFrame = nil      -- tombol bulat melayang
-local markerLocked = false   -- true = posisi tombol bulat dikunci
-local storeNow = false         -- true = simpan ke peti sekarang juga (tombol Simpan Sekarang)
-local nextStoreAt = 0        -- waktu (os.clock) simpan otomatis berikutnya
-local chestFullFlag = false  -- true setelah notifikasi peti penuh terdeteksi
-local minimized = false        -- window sedang diminimize
-local setMinimized = nil       -- diisi di bagian MINIMIZE & CLOSE
-local calibIgnore = false         -- abaikan klik saat skrip menyeret item sendiri (kalibrasi)
-local calibTriggerDrag = nil      -- diisi setelah dragMouse didefinisikan
-local calibWasMin = false      -- status minimize sebelum kalibrasi dimulai
-local markerShown = true     -- false = tombol bulat disembunyikan (posisi tetap dipakai)
-local trail = {}             -- jejak langkah saat mendekati peti (untuk jalan pulang)
-local trailOn = false        -- true = driveTo mencatat jejak
-local lastStoreNo = 0        -- nomor peti terakhir yang dipakai menyimpan (untuk giliran berikutnya)
+local routeIdx = nil
+local harvestPos = nil
+local markerFrame = nil
+local markerLocked = false
+local storeNow = false
+local nextStoreAt = 0
+local chestFullFlag = false
+local minimized = false
+local setMinimized = nil
+local calibIgnore = false
+local calibTriggerDrag = nil
+local calibWasMin = false
+local markerShown = true
+local trail = {}
+local trailOn = false
+local lastStoreNo = 0
 
 ------------------------------------------------------------------
 -- HELPER UI
@@ -219,7 +255,7 @@ local main = new("Frame", {
     Name = "Main",
     Size = UDim2.new(0, WIN_W, 0, EXP_H),
     AnchorPoint = Vector2.new(0.5, 0.5),
-    Position = UDim2.new(0.5, 0, 0.5, 0),   -- selalu di tengah layar saat pertama dijalankan
+    Position = UDim2.new(0.5, 0, 0.5, 0),
     BackgroundColor3 = COLORS.bg,
     BorderSizePixel = 0,
     ClipsDescendants = true,
@@ -227,7 +263,6 @@ local main = new("Frame", {
 corner(main, 12)
 new("UIStroke", { Color = Color3.fromRGB(60, 66, 86), Thickness = 1.5 }, main)
 
--- banner perintah kalibrasi: tampil di bawah window saat window diminimize otomatis
 local BANNER_H = 62
 local calibBanner = new("Frame", {
     Name = "CalibBanner",
@@ -262,7 +297,7 @@ local function placeBanner()
     local cam = workspace.CurrentCamera
     local vpH = cam and cam.ViewportSize.Y or 700
     local y = p.Y + s.Y + 4
-    if y + BANNER_H > vpH then y = math.max(0, p.Y - BANNER_H - 4) end -- tidak muat di bawah -> di atas
+    if y + BANNER_H > vpH then y = math.max(0, p.Y - BANNER_H - 4) end
     calibBanner.Position = UDim2.fromOffset(p.X, y)
 end
 main:GetPropertyChangedSignal("AbsolutePosition"):Connect(placeBanner)
@@ -278,7 +313,7 @@ local titleBar = new("Frame", {
 corner(titleBar, 12)
 
 UI.titleLabel = makeLabel(titleBar, "🌾 Panen",
-    UDim2.new(0, 8, 0, 0), UDim2.new(0, 60, 1, 0), Enum.TextXAlignment.Left, COLORS.text, 13)
+    UDim2.new(0, 8, 0, 0), UDim2.new(0, 56, 1, 0), Enum.TextXAlignment.Left, COLORS.text, 13)
 UI.titleLabel.Font = Enum.Font.GothamBold
 
 UI.btnClose = makeButton(titleBar, "✕", COLORS.red,
@@ -291,6 +326,11 @@ UI.btnStart = makeButton(titleBar, "▶ Start", COLORS.green,
     UDim2.new(1, -110, 0.5, 0), UDim2.new(0, 48, 0, 22), Vector2.new(1, 0.5))
 UI.btnStop.TextSize = 10
 UI.btnStart.TextSize = 10
+
+-- tombol Render ON/OFF (di title bar, tetap terlihat saat minimize)
+UI.btnRender = makeButton(titleBar, "🖥", COLORS.green,
+    UDim2.new(0, 64, 0.5, 0), UDim2.new(0, 24, 0, 22), Vector2.new(0, 0.5))
+UI.btnRender.TextSize = 12
 
 UI.statsStrip = new("Frame", {
     Name = "StatsStrip",
@@ -548,7 +588,7 @@ end
 ------------------------------------------------------------------
 local function setStatus(t)
     statusLabel.Text = "Status: " .. t
-    if calibStep > 0 then calibText.Text = t end -- perintah kalibrasi juga tampil di banner
+    if calibStep > 0 then calibText.Text = t end
 end
 
 local function getChar()
@@ -564,6 +604,28 @@ local function alive(id) return running and runId == id end
 local function flatDist(a, b)
     return Vector3.new(a.X - b.X, 0, a.Z - b.Z).Magnitude
 end
+
+------------------------------------------------------------------
+-- RENDER ON/OFF: logika tombol
+------------------------------------------------------------------
+function UI.refreshRender()
+    UI.btnRender.BackgroundColor3 = getgenv().RenderOff and COLORS.red or COLORS.green
+    UI.btnRender.Text = getgenv().RenderOff and "⬛" or "🖥"
+end
+UI.btnRender.MouseButton1Click:Connect(function()
+    getgenv().RenderOff = not getgenv().RenderOff
+    applyRender()
+    UI.refreshRender()
+    setStatus(getgenv().RenderOff and "Render MATI (layar hitam, script tetap jalan)" or "Render HIDUP")
+end)
+UI.refreshRender()
+applyRender()
+
+-- respawn karakter: status render tetap sesuai pilihan
+player.CharacterAdded:Connect(function(c)
+    c:WaitForChild("HumanoidRootPart", 10)
+    if getgenv().AutoPanenID == MY_ID then applyRender() end
+end)
 
 ------------------------------------------------------------------
 -- STATISTIK
@@ -657,7 +719,7 @@ UI.btnAddE.MouseButton1Click:Connect(function() addPoint("action") end)
 UI.btnAddWalk.MouseButton1Click:Connect(function() addPoint("walk") end)
 
 ------------------------------------------------------------------
--- PILIH RUTE (window minimize, tampil 2 tombol titik + tombol Selesai)
+-- PILIH RUTE
 ------------------------------------------------------------------
 local picking = false
 local pickWasMin = false
@@ -697,7 +759,6 @@ main:GetPropertyChangedSignal("AbsolutePosition"):Connect(placePick)
 main:GetPropertyChangedSignal("AbsoluteSize"):Connect(placePick)
 placePick()
 
--- jumlah titik tampil di tombol supaya terlihat walau window minimize
 local function updatePickLabels()
     local a, w = 0, 0
     for _, pt in ipairs(points) do
@@ -713,7 +774,7 @@ local function endPickRoute()
     pickPanel.Visible = false
     UI.btnPickRoute.Text = "🧭 Pilih Rute"
     UI.btnPickRoute.BackgroundColor3 = COLORS.orange
-    if setMinimized and not pickWasMin then setMinimized(false) end -- window kembali seperti semula
+    if setMinimized and not pickWasMin then setMinimized(false) end
     setStatus(string.format("Pilih rute selesai (%d titik)", #points))
 end
 
@@ -799,9 +860,6 @@ local function chestNameMatches(name, kws)
     return nameMatches(name, kws)
 end
 
--- nama yang dikecualikan: sama persis ATAU diikuti nomor (tidak peka huruf besar/kecil)
--- contoh "Trunk_Type" ikut mengecualikan "Trunk_Type1", "Trunk_Type 2", "Trunk_Type_03", "Trunk_Type-4"
--- tapi TIDAK membuang peti lain yang namanya cuma mengandung "trunk"
 local function escapePattern(s)
     return (s:gsub("[%^%$%(%)%%%.%[%]%*%+%-%?]", "%%%0"))
 end
@@ -809,7 +867,7 @@ end
 local function isExcludedChest(inst, exKws)
     if #exKws == 0 then return false end
     local o = inst
-    while o and o ~= workspace do      -- objek itu sendiri ATAU salah satu induknya
+    while o and o ~= workspace do
         local n = o.Name:lower()
         for _, k in ipairs(exKws) do
             if n == k or n:match("^" .. escapePattern(k) .. "[%s_%-]*%d+$") then
@@ -861,7 +919,6 @@ local function chestPos(chest)
     return chest.part.Position
 end
 
--- jarak berdiri dari PUSAT peti = setengah ukuran peti + config.chestDist (jarak dari sisi peti)
 local function chestStandDist(chest)
     local _, size = boundsOf(chest.inst)
     local d = math.max(1, config.chestDist)
@@ -961,7 +1018,6 @@ local function scanChests()
     local known = {}
     for _, c in ipairs(chests) do known[c.inst] = true end
 
-    -- 1) kumpulkan semua objek yang namanya cocok
     local all = {}
     for _, inst in ipairs(workspace:GetDescendants()) do
         if (inst:IsA("Model") or inst:IsA("BasePart"))
@@ -971,7 +1027,6 @@ local function scanChests()
         end
     end
 
-    -- 2) Model yang di dalamnya ada Model cocok lain dianggap grup, dilewati
     local keep, keepSet = {}, {}
     for _, m in ipairs(all) do
         local isGroup = false
@@ -989,7 +1044,6 @@ local function scanChests()
         end
     end
 
-    -- 3) buang yang berada di dalam objek lain yang sudah dipilih
     local final = {}
     for _, m in ipairs(keep) do
         local nested = false
@@ -1001,7 +1055,6 @@ local function scanChests()
         if not nested then table.insert(final, m) end
     end
 
-    -- 4) saring berdasarkan jarak ke kotak batas
     local found = {}
     print(string.format("[AutoPanen] Scan: %d kandidat nama cocok, radius %s stud", #final, tostring(config.chestScanRadius)))
     for _, inst in ipairs(final) do
@@ -1049,7 +1102,7 @@ local function resetChests()
     for _, c in ipairs(chests) do removeMarker(c) end
     chests = {}
     nextChestNo = 1
-    lastStoreNo = 0   -- giliran simpan kembali ke peti #1
+    lastStoreNo = 0
     depositCooldown = 0
     refreshChestList()
     updateChestInfo()
@@ -1073,8 +1126,6 @@ UI.btnScan.MouseButton1Click:Connect(function()
     end
 end)
 
--- Bantu cari nama chest yang belum diketahui:
--- berdiri dekat chest, tekan tombol ini, lihat nama di status & console (F9).
 local function inspectNearby()
     local _, _, root = getChar()
     if not root then setStatus("Karakter tidak ditemukan"); return end
@@ -1143,7 +1194,7 @@ local function insideMain(pos)
         local p, s = f.AbsolutePosition, f.AbsoluteSize
         return pos.X >= p.X and pos.X <= p.X + s.X and pos.Y >= p.Y and pos.Y <= p.Y + s.Y
     end
-    return inside(main) or inside(calibBanner) -- klik di panel/banner script diabaikan
+    return inside(main) or inside(calibBanner)
 end
 
 local function inputPos(input)
@@ -1159,12 +1210,10 @@ local function finishCalib(msg)
     UI.btnCalib.Text = "🎯 Kalibrasi Drag"
     UI.btnCalib.BackgroundColor3 = COLORS.blue
     updateCalibLabel()
-    if setMinimized and not calibWasMin then setMinimized(false) end -- munculkan window kembali
+    if setMinimized and not calibWasMin then setMinimized(false) end
     setStatus(msg)
 end
 
--- langkah 3: skrip menyeret 1 item sendiri (titik 1 -> titik 2) agar tombol Confirm muncul,
--- lalu pengguna mengklik tombol Confirm di layar (posisi klik disimpan)
 local function triggerConfirmPopup()
     if not calibTriggerDrag then
         setStatus("3/4 Seret 1 item sendiri, lalu klik tombol CONFIRM di layar")
@@ -1232,7 +1281,7 @@ UI.btnCalib.MouseButton1Click:Connect(function()
     calibStep = 1
     UI.btnCalib.Text = "⏹ Batalkan kalibrasi"
     calibWasMin = minimized
-    if setMinimized then setMinimized(true) end -- minimize otomatis, perintah tampil di banner
+    if setMinimized then setMinimized(true) end
     UI.btnCalib.BackgroundColor3 = COLORS.orange
     updateCalibLabel()
     setStatus("1/4 Buka peti (F), klik ITEM yang mau dipindah (titik awal seret)")
@@ -1297,7 +1346,7 @@ syncHarvestPos()
 
 local function updateMarkerUI()
     markerFrame.Visible = markerShown
-    markerFrame.Active = not markerLocked -- terkunci: sentuhan menembus ke game
+    markerFrame.Active = not markerLocked
     markerFrame.BackgroundColor3 = markerLocked and COLORS.red or COLORS.green
     UI.btnMarkerShow.Text = markerShown and "👁 Tombol: Tampil" or "🚫 Tombol: Sembunyi"
     UI.btnMarkerShow.BackgroundColor3 = markerShown and COLORS.green or COLORS.grey
@@ -1449,7 +1498,6 @@ local function keyFromName(name, default)
     return (ok and kc) or default
 end
 
--- klik satu titik di layar (mouse virtual; di perangkat sentuh dicoba sentuhan virtual dulu)
 local function clickAt(pos)
     local ok = false
     if UIS.TouchEnabled and not UIS.MouseEnabled then
@@ -1470,8 +1518,6 @@ local function clickAt(pos)
     end
 end
 
--- klik di posisi tombol bulat; tombol bulat (dan panel jika menutupi) disembunyikan
--- sesaat agar klik jatuh ke tombol panen di game, bukan ke GUI script
 local function clickMarker()
     if not harvestPos then return false end
     local mainWasVisible = main.Visible
@@ -1486,7 +1532,6 @@ local function clickMarker()
     return true
 end
 
--- panen: mode 1 = tekan tombol F, mode 2 = klik lewat tombol bulat
 local function pressHarvest()
     if config.harvestMode == 2 then
         return clickMarker()
@@ -1552,14 +1597,6 @@ end
 ------------------------------------------------------------------
 -- NAVIGASI
 ------------------------------------------------------------------
---[[
-    driveTo(target, myId, opts)
-    opts.radius     : jarak dianggap sampai
-    opts.timeout    : batas waktu (detik)
-    opts.stuckLimit : jika diisi, return "stuck" setelah sekian detik tanpa gerak
-    opts.line       : {a, b} -> karakter dipaksa mengikuti GARIS a->b
-    Return: "reached" | "stuck" | "timeout" | "stopped"
-]]
 local function driveTo(target, myId, opts)
     opts = opts or {}
     local radius     = opts.radius or config.radius
@@ -1570,9 +1607,9 @@ local function driveTo(target, myId, opts)
     local start = os.clock()
     local lastPos, lastDist, lastCheck = nil, nil, os.clock()
     local stuckFor, jumpRelease = 0, nil
-    local avoidAim, avoidUntil = nil, 0   -- titik sementara saat menghindar (geser ke samping)
-    local bypassUntil = 0                 -- sesudah geser: bidik lebih jauh ke depan supaya memutari halangan
-    local sideSign = 1                    -- arah geser bergantian: kanan, kiri, kanan (makin jauh)
+    local avoidAim, avoidUntil = nil, 0
+    local bypassUntil = 0
+    local sideSign = 1
     local lastDir = nil
     local result = "timeout"
 
@@ -1582,7 +1619,6 @@ local function driveTo(target, myId, opts)
         local pos = root.Position
         local now = os.clock()
 
-        -- catat jejak tiap ~4 stud (dipakai untuk kembali dari peti lewat jalan yang sama)
         if trailOn then
             local last = trail[#trail]
             if not last or flatDist(last, pos) >= 4 then
@@ -1599,7 +1635,6 @@ local function driveTo(target, myId, opts)
             break
         end
 
-        -- titik bidik: di garis rute (kalau ada), selain itu langsung ke target
         local aim = target
         if line then
             local a, b = line[1], line[2]
@@ -1608,8 +1643,6 @@ local function driveTo(target, myId, opts)
             if len > 0.1 then
                 local dir = ab / len
                 local t = math.clamp(Vector3.new(pos.X - a.X, 0, pos.Z - a.Z):Dot(dir), 0, len)
-                -- setelah geser samping, bidik lebih jauh agar jalannya serong melewati halangan,
-                -- bukan langsung ditarik balik ke garis (yang menabrak halangan yang sama)
                 local extra = (now < bypassUntil) and math.max(4, config.sidestep * 2) or 0
                 local ahead = math.min(len, t + config.lookahead + extra)
                 aim = Vector3.new(a.X + dir.X * ahead, b.Y, a.Z + dir.Z * ahead)
@@ -1619,14 +1652,13 @@ local function driveTo(target, myId, opts)
         local fwd = Vector3.new(aim.X - pos.X, 0, aim.Z - pos.Z)
         if fwd.Magnitude > 0.1 then lastDir = fwd.Unit end
 
-        -- sedang menghindar: arahkan ke titik samping dulu
         if avoidAim then
             if now < avoidUntil and flatDist(pos, avoidAim) > 1 then
                 aim = avoidAim
             else
                 avoidAim = nil
                 bypassUntil = now + 1.5
-                lastPos, lastDist, lastCheck = pos, flatDist(pos, target), now -- mulai ukur ulang
+                lastPos, lastDist, lastCheck = pos, flatDist(pos, target), now
             end
         end
 
@@ -1636,8 +1668,6 @@ local function driveTo(target, myId, opts)
             hum:MoveTo(aim)
         end
 
-        -- deteksi nyangkut tiap 1 detik: dianggap nyangkut kalau TIDAK MAJU mendekati target
-        -- (bukan sekadar diam), dan tidak dihitung selama sedang menghindar
         if not avoidAim and now - lastCheck >= 1 then
             local dist = flatDist(pos, target)
             local moved = lastPos and flatDist(pos, lastPos) or 99
@@ -1645,7 +1675,6 @@ local function driveTo(target, myId, opts)
             if lastPos and (moved < 0.6 or progress < 0.5) then
                 stuckFor += 1
                 if stuckFor == 1 then
-                    -- percobaan 1: lompat SEKALI (mungkin cuma tersandung pinggiran/pagar rendah)
                     if config.useWASD == 1 then
                         setKey(KC.Space, true)
                         jumpRelease = now + 0.2
@@ -1653,8 +1682,6 @@ local function driveTo(target, myId, opts)
                         hum.Jump = true
                     end
                 else
-                    -- lompat tidak membantu: mundur sedikit lalu geser ke samping,
-                    -- bergantian kanan/kiri dan makin jauh tiap percobaan
                     local d = lastDir or Vector3.new(0, 0, -1)
                     local perp = Vector3.new(-d.Z, 0, d.X)
                     local amp = math.max(1, config.sidestep) * (1 + math.floor((stuckFor - 2) / 2))
@@ -1684,8 +1711,6 @@ local function driveTo(target, myId, opts)
     return result
 end
 
--- Berjalan dari titik a ke b HANYA di garis rute. Jika gagal: mundur ke a,
--- lalu coba lagi di jalur yang sama. Return "reached" | "failed" | "stopped"
 local function walkRoute(a, b, myId)
     local tries = math.max(1, config.retryPerPoint)
     for attempt = 1, tries do
@@ -1715,13 +1740,6 @@ local function nearestIdx(pos)
     return best
 end
 
---[[
-    travel: menuju target secara langsung.
-    Jika tersangkut -> kembali ke jalur panen, ikuti titik-titik rute menuju
-    titik rute terdekat dengan target, dan setelah tiap titik coba lagi
-    mendekati target dari situ.
-    Return: "reached" | "failed" | "stopped"
-]]
 local function travel(target, myId, radius, fromIdx)
     radius = radius or config.radius
     local function direct()
@@ -1742,13 +1760,11 @@ local function travel(target, myId, radius, fromIdx)
     local cur = fromIdx or nearestIdx(root.Position)
     local to  = nearestIdx(target)
 
-    -- kembali dulu ke jalur panen
     local back = driveTo(points[cur].pos, myId, {
         radius = config.radius + 1, timeout = config.stepTimeout,
     })
     if back == "stopped" or not alive(myId) then return "stopped" end
 
-    -- rute bolak-balik: ikuti titik secara berurutan tanpa lompat dari N ke 1
     local step = (to >= cur) and 1 or -1
     local count = math.abs(to - cur)
 
@@ -1764,7 +1780,6 @@ local function travel(target, myId, radius, fromIdx)
         local d = direct()
         if d == "reached" or d == "stopped" then return d end
 
-        -- gagal lagi: balik ke jalur sebelum lanjut
         local bk = driveTo(points[cur].pos, myId, {
             radius = config.radius + 1, timeout = config.stepTimeout,
         })
@@ -1773,8 +1788,6 @@ local function travel(target, myId, radius, fromIdx)
     return "failed"
 end
 
--- Berjalan menyusuri jalur dari titik rute indeks a ke indeks b, titik demi titik
--- (setiap ruas lewat garis rute, tidak memotong lurus). Return "reached" | "failed" | "stopped"
 local function walkAlongRoute(a, b, myId)
     if a == b then return "reached" end
     local step = (b > a) and 1 or -1
@@ -1791,9 +1804,8 @@ local function walkAlongRoute(a, b, myId)
 end
 
 ------------------------------------------------------------------
--- HITUNG RUTE KE PETI (Pathfinding) - dihitung & divalidasi dulu, baru berangkat
+-- HITUNG RUTE KE PETI (Pathfinding)
 ------------------------------------------------------------------
--- titik berdiri di sekeliling peti (8 arah), diurutkan dari yang terdekat dengan karakter
 local function chestGoals(chest)
     local cf, size = boundsOf(chest.inst)
     local c = cf and cf.Position or chest.part.Position
@@ -1813,8 +1825,6 @@ local function chestGoals(chest)
     return goals
 end
 
--- hitung rute ke beberapa tujuan, pilih yang valid dan terpendek
--- return: waypoint, panjang (atau nil jika tidak ada rute yang valid)
 local function bestPath(goals, myId)
     local _, _, root = getChar()
     if not root then return nil end
@@ -1840,7 +1850,6 @@ local function bestPath(goals, myId)
     return best, bestLen
 end
 
--- ikuti waypoint satu per satu. return "done" | "blocked" | "stopped"
 local function followWaypoints(wps, myId)
     for k = 1, #wps do
         if not alive(myId) then return "stopped" end
@@ -1858,8 +1867,6 @@ local function followWaypoints(wps, myId)
     return "done"
 end
 
--- hitung rute dulu; jika valid baru berjalan. Jika terhalang, hitung ulang dari posisi sekarang
--- (maks 3 kali). Jika tetap gagal, pakai cara lama (ikuti jalur panen).
 local function smartTravel(goals, finalTarget, myId, radius, fromIdx)
     if config.usePathfind == 1 then
         for attempt = 1, 3 do
@@ -1876,7 +1883,6 @@ local function smartTravel(goals, finalTarget, myId, radius, fromIdx)
 
             if flatDist(root.Position, finalTarget) <= radius + 3 then return "reached" end
             if r == "done" then
-                -- sudah di ujung rute, dekati tujuan sedikit lagi
                 local d = driveTo(finalTarget, myId, {
                     radius = radius, timeout = 5, stuckLimit = config.stuckLimit,
                 })
@@ -1892,7 +1898,6 @@ end
 ------------------------------------------------------------------
 -- SIMPAN KE PETI
 ------------------------------------------------------------------
--- klik satu titik; panel/tombol bulat script disembunyikan sesaat jika menutupi titik itu
 local function clickGuarded(pos)
     local mainWas = main.Visible
     local hideMain = insideMain(pos)
@@ -1907,10 +1912,6 @@ local function clickGuarded(pos)
     if hideMarker then markerFrame.Visible = markerShown end
 end
 
--- Pilih peti untuk menyimpan.
--- rotateChest = 1 : bergantian. Ambil peti dengan nomor SETELAH peti yang terakhir dipakai
---                   (peti penuh / tidak terjangkau dilewati). Setelah peti terakhir, kembali ke awal.
--- rotateChest = 0 : selalu peti pertama yang belum penuh (cara lama).
 local function pickChest(skip)
     local function usable(c)
         return not c.full and chestValid(c) and not skip[c]
@@ -1925,14 +1926,12 @@ local function pickChest(skip)
     end
 end
 
--- satu siklus pemindahan item:
--- titik 1 (tekan & tahan) -> seret ke titik 2 -> tunggu -> klik titik 3 (Confirm) -> klik titik 4 (Sort)
 local function transferOnce(myId, label)
     setStatus(label .. " | seret item")
     dragMouse(calib.slot, calib.drop)
     if not alive(myId) then return end
 
-    waitInterruptible(config.confirmDelay, myId) -- tunggu tombol Confirm muncul
+    waitInterruptible(config.confirmDelay, myId)
     if not alive(myId) then return end
     if calib.confirm then
         setStatus(label .. " | klik Confirm")
@@ -1949,7 +1948,6 @@ local function transferOnce(myId, label)
     waitInterruptible(config.depositDelay, myId)
 end
 
--- Masuk ke titik rute TERDEKAT (maks 3 kandidat), lalu set routeIdx ke titik itu.
 local function enterNearestRoute(myId, fallbackIdx)
     if #points == 0 then return false end
     local _, _, root = getChar()
@@ -1985,7 +1983,6 @@ local function enterNearestRoute(myId, fallbackIdx)
     return false
 end
 
--- Kembali dari peti lewat jejak yang tadi dilalui (jalan yang pasti bisa dilewati)
 local function retraceTrail(myId)
     if #trail == 0 then return end
     setStatus("Kembali lewat jejak yang tadi dilalui...")
@@ -1999,7 +1996,6 @@ local function retraceTrail(myId)
     trail = {}
 end
 
--- Setelah selesai di peti: mundur lewat jejak -> masuk titik rute terdekat -> lanjut panen
 local function returnToRoute(myId, fallbackPos, anchorIdx)
     trailOn = false
     if #points == 0 then
@@ -2014,8 +2010,6 @@ local function returnToRoute(myId, fallbackPos, anchorIdx)
     enterNearestRoute(myId, anchorIdx)
 end
 
--- Menuju peti: ikuti jalur rute sampai titik terdekat peti, baru dekati peti.
--- Return: hasil, titikRuteAcuan
 local function goToChest(chest, myId)
     local target = chestPos(chest)
     local anchor
@@ -2024,7 +2018,6 @@ local function goToChest(chest, myId)
         local _, _, root = getChar()
         if not root then return "stopped", nil end
 
-        -- belum di jalur? masuk titik rute terdekat dulu
         if not (routeIdx and points[routeIdx])
             or flatDist(root.Position, points[routeIdx].pos) > 15 then
             enterNearestRoute(myId, nil)
@@ -2040,7 +2033,6 @@ local function goToChest(chest, myId)
         end
     end
 
-    -- dari titik rute terdekat, dekati peti (jejak dicatat untuk jalan pulang)
     trail = {}
     trailOn = true
     local r = smartTravel(chestGoals(chest), target, myId, chestStandDist(chest), anchor)
@@ -2048,7 +2040,6 @@ local function goToChest(chest, myId)
     return r, anchor
 end
 
--- Return: "ok", "allfull", "unreachable", "nochest", "nocalib", "stopped"
 local function depositAll(myId)
     local char, hum, root = getChar()
     if not root then return "stopped" end
@@ -2070,7 +2061,6 @@ local function depositAll(myId)
     local result = "ok"
     local deposited = 0
     local skip = {}
-    -- jika inventory game bukan Tool, isi tas tidak bisa dihitung -> mode seret buta
     local countable = countMaterials(skipTool) > 0
 
     while alive(myId) do
@@ -2082,7 +2072,6 @@ local function depositAll(myId)
             break
         end
 
-        -- kalau sebelumnya sudah dari peti lain, kembali ke jalur dulu
         if visited then
             returnToRoute(myId, nil, anchorIdx)
             if not alive(myId) then break end
@@ -2099,17 +2088,14 @@ local function depositAll(myId)
             continue
         end
 
-        -- peti ini dipakai: simpan berikutnya pindah ke peti setelahnya
         lastStoreNo = chest.number
 
-        -- 1) buka peti dulu, tunggu (default 3 detik)
         setStatus(string.format("Membuka peti #%d (%s), tunggu %ss", chest.number, config.openKey, tostring(config.openDelay)))
         pressKey(openKeyCode(), 0.1)
         waitInterruptible(config.openDelay, myId)
         if not alive(myId) then break end
 
         if not countable then
-            -- mode buta: ulangi siklus sebanyak dragTotal kali, berhenti jika notifikasi peti penuh muncul
             local total = math.max(1, config.dragTotal)
             chestFullFlag = false
             for k = 1, total do
@@ -2129,7 +2115,7 @@ local function depositAll(myId)
                 pressKey(openKeyCode(), 0.1)
                 task.wait(0.3)
             end
-            if chest.full then continue end -- lanjut peti berikutnya
+            if chest.full then continue end
             break
         end
 
@@ -2165,7 +2151,6 @@ local function depositAll(myId)
         end
     end
 
-    -- kembali ke jalur panen: mundur lewat jejak, lalu masuk titik rute terdekat
     if alive(myId) then
         returnToRoute(myId, returnPos, anchorIdx)
     end
@@ -2178,18 +2163,18 @@ local function depositAll(myId)
 end
 
 ------------------------------------------------------------------
--- PENGHITUNG PANEN: deteksi teks notifikasi "Harvested ... xN" di layar
+-- PENGHITUNG PANEN
 ------------------------------------------------------------------
 local notifAdded = nil
-local lastCounted = {}                                -- [teks] = waktu terakhir dihitung
-local seenText = setmetatable({}, { __mode = "k" })   -- [label] = teks terakhir yang sudah dihitung
+local lastCounted = {}
+local seenText = setmetatable({}, { __mode = "k" })
 
 local function parseHarvestAmount(text)
     if config.countAmount ~= 1 then return 1 end
-    local n = text:match("%f[%a][xX]%s*(%d[%d,]*)")      -- "x3"
-        or text:match("(%d[%d,]*)%s*[xX]%f[%A]")         -- "3x"
-        or text:match("×%s*(%d[%d,]*)")                  -- "×3"
-        or text:match("(%d[%d,]*)%s*×")                  -- "3×"
+    local n = text:match("%f[%a][xX]%s*(%d[%d,]*)")
+        or text:match("(%d[%d,]*)%s*[xX]%f[%A]")
+        or text:match("×%s*(%d[%d,]*)")
+        or text:match("(%d[%d,]*)%s*×")
     if n then n = tonumber((n:gsub(",", ""))) end
     return n or 1
 end
@@ -2205,7 +2190,6 @@ local function kwOf(key)
     return c.list
 end
 
--- label benar-benar tampil di layar (bukan template tersembunyi)
 local function isShown(l)
     if not l.Visible or l.TextTransparency >= 0.9 then return false end
     local p = l.Parent
@@ -2217,7 +2201,6 @@ local function isShown(l)
     return true
 end
 
--- deteksi notifikasi peti penuh
 local function scanFlags(label, text, allowChest)
     if not isShown(label) then return end
     if allowChest and nameMatches(text, kwOf("chestFullNotif")) then
@@ -2231,15 +2214,15 @@ local function checkNotif(label)
     local raw = label.Text
     if raw == "" then return end
     if #raw > 120 then return end
-    local text = raw:gsub("<[^>]+>", "")                 -- buang tag rich text
+    local text = raw:gsub("<[^>]+>", "")
     scanFlags(label, text, true)
     local kw = tostring(config.harvestNotif or ""):lower()
     if kw == "" or not text:lower():find(kw, 1, true) then return end
 
-    if seenText[label] == raw then return end            -- teks yang sama di label yang sama
+    if seenText[label] == raw then return end
     seenText[label] = raw
     local now = os.clock()
-    if lastCounted[text] and now - lastCounted[text] < 0.25 then return end -- label ganda/bayangan
+    if lastCounted[text] and now - lastCounted[text] < 0.25 then return end
     lastCounted[text] = now
 
     stats.harvested += parseHarvestAmount(text)
@@ -2249,7 +2232,7 @@ end
 local function watchLabel(l)
     if not (l:IsA("TextLabel") or l:IsA("TextButton")) then return end
     l:GetPropertyChangedSignal("Text"):Connect(function() checkNotif(l) end)
-    checkNotif(l) -- label baru yang sudah berisi teks
+    checkNotif(l)
 end
 
 task.spawn(function()
@@ -2260,27 +2243,20 @@ end)
 
 ------------------------------------------------------------------
 -- AUTO DROP ITEM
--- item 1..5 -> seret ke titik drop -> lepas -> 1 detik -> klik OK
--- setelah item 5: klik Sort, lalu ulang dari item 1
 ------------------------------------------------------------------
--- default: semua lingkaran di tengah layar, berjajar (1 2 3 4 5 D OK S) supaya mudah digeser
 do
     local cam = workspace.CurrentCamera
     local vp = cam and cam.ViewportSize or Vector2.new(800, 600)
     local cx, cy, gap = math.floor(vp.X / 2), math.floor(vp.Y / 2), 32
-    local function at(k) return Vector2.new(cx + math.floor((k - 4.5) * gap), cy) end -- k = 1..8
+    local function at(k) return Vector2.new(cx + math.floor((k - 4.5) * gap), cy) end
     UI.DROP_ITEMS = { at(1), at(2), at(3), at(4), at(5) }
     UI.DROP_POINT = at(6)
     UI.DROP_OK    = at(7)
     UI.DROP_SORT  = at(8)
 end
-UI.DROP_OK_WAIT = 0.5   -- tunggu setelah lepas sebelum klik OK (detik)
-UI.DROP_GAP     = 0.4   -- jeda setelah klik OK / Sort (detik)
+UI.DROP_OK_WAIT = 0.5
+UI.DROP_GAP     = 0.4
 
-------------------------------------------------------------------
--- LINGKARAN POSISI DROP: 1-5 = item, D = tempat drop (geser, lock, hide)
--- (disimpan di tabel UI supaya tidak menambah variabel local)
-------------------------------------------------------------------
 UI.dropDots = {}
 UI.dropDotsShown = false
 UI.dropDotsLocked = false
@@ -2301,7 +2277,6 @@ function UI.updateDropDotsUI()
         or (UI.dropDotsShown and "1-5 item, D drop, OK tombol OK, S Sort" or "Posisi drop tersimpan")
 end
 
--- sembunyikan lingkaran sesaat agar seret/klik jatuh ke game
 function UI.hideDropDots()
     for _, d in ipairs(UI.dropDots) do d.Visible = false end
 end
@@ -2424,7 +2399,6 @@ local function startDrop()
             for i, itemPos in ipairs(UI.DROP_ITEMS) do
                 if not dropAlive(myId) then break end
                 setStatus(string.format("Drop putaran %d | item %d/%d diseret", round, i, #UI.DROP_ITEMS))
-                -- panel script disembunyikan sesaat jika menutupi titik seret
                 local mainWas = main.Visible
                 local hide = insideMain(itemPos) or insideMain(UI.DROP_POINT)
                 if hide then main.Visible = false end
@@ -2501,8 +2475,6 @@ local function startRun()
     task.spawn(function()
         local loopCount = 0
         while alive(myId) do
-            -- urutan bolak-balik: 1..N lalu N-1..1 (contoh 1-2-3-4-5-6-5-4-3-2-1).
-            -- siklus berikutnya mulai dari titik 2 karena karakter sudah berada di titik 1.
             local order = {}
             local n = #points
             for k = (loopCount == 0) and 1 or math.min(2, n), n do table.insert(order, k) end
@@ -2534,9 +2506,7 @@ local function startRun()
                 highlight(i)
                 setStatus(string.format("Loop %d | Menuju titik %d/%d", loopCount + 1, i, #points))
 
-                -- MODE PANEN: hanya lewat garis rute (titik sebelumnya -> titik ini)
                 local r
-                -- belum di jalur (awal Start / setelah simpan gagal kembali): masuk titik jalan terdekat dulu
                 if not (routeIdx and points[routeIdx]) then
                     setStatus("Masuk ke titik jalan terdekat dulu...")
                     enterNearestRoute(myId, nil)
@@ -2545,7 +2515,7 @@ local function startRun()
                 if routeIdx and points[routeIdx] then
                     r = walkAlongRoute(routeIdx, i, myId)
                 else
-                    r = travel(pt.pos, myId, config.radius) -- cadangan terakhir
+                    r = travel(pt.pos, myId, config.radius)
                 end
                 if not alive(myId) then break end
 
@@ -2583,16 +2553,13 @@ end
 
 UI.btnStart.MouseButton1Click:Connect(startRun)
 
--- Simpan ke Trunk sekarang, tanpa menunggu waktu simpan otomatis
 UI.btnStoreNow.MouseButton1Click:Connect(function()
     if calibStep > 0 then setStatus("Selesaikan kalibrasi dulu"); return end
     if running then
-        -- sedang Start: simpan dijalankan begitu titik yang sedang dituju selesai
         storeNow = true
         setStatus("Simpan sekarang: dijalankan setelah titik ini selesai")
         return
     end
-    -- belum Start: jalankan sekali dari posisi karakter sekarang
     running = true
     runId += 1
     local myId = runId
@@ -2637,6 +2604,10 @@ end
 UI.btnMin.MouseButton1Click:Connect(function() setMinimized(not minimized) end)
 
 UI.btnClose.MouseButton1Click:Connect(function()
+    -- hidupkan render lagi & matikan auto-jalan setelah teleport
+    getgenv().AutoPanenID = nil
+    getgenv().RenderOff = false
+    applyRender()
     running = false
     runId += 1
     dropping = false
