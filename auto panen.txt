@@ -2263,17 +2263,17 @@ end)
 -- item 1..5 -> seret ke titik drop -> lepas -> 1 detik -> klik OK
 -- setelah item 5: klik Sort, lalu ulang dari item 1
 ------------------------------------------------------------------
--- default: semua lingkaran di tengah layar, berjajar (1 2 3 4 5 D S) supaya mudah digeser
+-- default: semua lingkaran di tengah layar, berjajar (1 2 3 4 5 D OK S) supaya mudah digeser
 do
     local cam = workspace.CurrentCamera
     local vp = cam and cam.ViewportSize or Vector2.new(800, 600)
     local cx, cy, gap = math.floor(vp.X / 2), math.floor(vp.Y / 2), 32
-    local function at(k) return Vector2.new(cx + (k - 4) * gap, cy) end -- k = 1..7
+    local function at(k) return Vector2.new(cx + math.floor((k - 4.5) * gap), cy) end -- k = 1..8
     UI.DROP_ITEMS = { at(1), at(2), at(3), at(4), at(5) }
     UI.DROP_POINT = at(6)
-    UI.DROP_SORT  = at(7)
+    UI.DROP_OK    = at(7)
+    UI.DROP_SORT  = at(8)
 end
-UI.DROP_OK      = Vector2.new(477, 374)
 UI.DROP_OK_WAIT = 0.5   -- tunggu setelah lepas sebelum klik OK (detik)
 UI.DROP_GAP     = 0.4   -- jeda setelah klik OK / Sort (detik)
 
@@ -2298,7 +2298,7 @@ function UI.updateDropDotsUI()
     UI.btnDropHide.Text = UI.dropDotsShown and "🚫 Hide" or "👁 Tampil"
     UI.btnDropHide.BackgroundColor3 = UI.dropDotsShown and COLORS.green or COLORS.grey
     UI.dropPosLabel.Text = UI.dropDotsLocked and "Posisi drop terkunci"
-        or (UI.dropDotsShown and "1-5 ke item, D ke tempat drop, S ke Sort" or "Posisi drop tersimpan")
+        or (UI.dropDotsShown and "1-5 item, D drop, OK tombol OK, S Sort" or "Posisi drop tersimpan")
 end
 
 -- sembunyikan lingkaran sesaat agar seret/klik jatuh ke game
@@ -2312,16 +2312,17 @@ end
 do
     local DOT = 26
     local nItems = #UI.DROP_ITEMS
-    for i = 1, nItems + 2 do
+    for i = 1, nItems + 3 do
         local isDrop = (i == nItems + 1)
-        local isSort = (i == nItems + 2)
-        local p = isSort and UI.DROP_SORT or (isDrop and UI.DROP_POINT or UI.DROP_ITEMS[i])
+        local isOk   = (i == nItems + 2)
+        local isSort = (i == nItems + 3)
+        local p = isSort and UI.DROP_SORT or (isOk and UI.DROP_OK or (isDrop and UI.DROP_POINT or UI.DROP_ITEMS[i]))
         local dot = new("Frame", {
             Name = "DropDot" .. i,
             AnchorPoint = Vector2.new(0.5, 0.5),
             Size = UDim2.fromOffset(DOT, DOT),
             Position = UDim2.fromOffset(p.X, p.Y),
-            BackgroundColor3 = isSort and COLORS.blue or (isDrop and COLORS.red or COLORS.orange),
+            BackgroundColor3 = isSort and COLORS.blue or (isOk and COLORS.green or (isDrop and COLORS.red or COLORS.orange)),
             BackgroundTransparency = 0.2,
             BorderSizePixel = 0,
             Active = true,
@@ -2330,7 +2331,7 @@ do
         }, gui)
         corner(dot, DOT / 2)
         new("UIStroke", { Color = Color3.fromRGB(255, 255, 255), Thickness = 2 }, dot)
-        local t = makeLabel(dot, isSort and "S" or (isDrop and "D" or tostring(i)), UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 1, 0),
+        local t = makeLabel(dot, isSort and "S" or (isOk and "OK" or (isDrop and "D" or tostring(i))), UDim2.new(0, 0, 0, 0), UDim2.new(1, 0, 1, 0),
             Enum.TextXAlignment.Center, COLORS.text, 13)
         t.Font = Enum.Font.GothamBlack
         t.ZIndex = 16
@@ -2360,6 +2361,7 @@ do
                 dot.Position = UDim2.fromOffset(x, y)
                 local v = Vector2.new(x, y)
                 if isSort then UI.DROP_SORT = v
+                elseif isOk then UI.DROP_OK = v
                 elseif isDrop then UI.DROP_POINT = v
                 else UI.DROP_ITEMS[i] = v end
             end
